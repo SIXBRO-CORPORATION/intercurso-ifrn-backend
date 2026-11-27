@@ -4,6 +4,11 @@ Backend do sistema de gestão do **Intercurso IFRN**: cadastro e gerenciamento d
 modalidades esportivas, equipes, chaveamento (brackets) e partidas, com autenticação via SUAP
 (OAuth2) e atualizações em tempo real (SSE) para acompanhamento de jogos.
 
+## Repositórios Frontend
+[Web](https://github.com/SIXBRO-CORPORATION/intercurso-ifrn-web)
+
+[Mobile](https://github.com/SIXBRO-CORPORATION/intercurso-ifrn-mobile)
+
 ## Stack
 
 - **Python 3.12+**
