@@ -38,6 +38,7 @@ class MatchMapper:
             penalty_shootout_active=entity.penalty_shootout_active,
             team1_penalty_score=entity.team1_penalty_score,
             team2_penalty_score=entity.team2_penalty_score,
+            location=entity.location,
             created_at=entity.created_at,
             modified_at=entity.modified_at,
             active=entity.active
@@ -75,6 +76,7 @@ class MatchMapper:
             penalty_shootout_active=domain.penalty_shootout_active,
             team1_penalty_score=domain.team1_penalty_score,
             team2_penalty_score=domain.team2_penalty_score,
+            location=domain.location,
             created_at=domain.created_at,
             modified_at=domain.modified_at,
             active=domain.active

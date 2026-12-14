@@ -12,6 +12,7 @@ from core.persistence.match.match_repository_port import MatchRepositoryPort
 from core.persistence.modality.modality_repository_port import ModalityRepositoryPort
 from core.persistence.team.team_repository_port import TeamRepositoryPort
 from domain.enums.match_status import MatchStatus
+from domain.enums.match_type import MatchType
 from domain.exceptions.business_exception import BusinessException
 from domain.match.match import Match
 
@@ -50,6 +51,7 @@ class ListPublicMatchesAdapter(ListPublicMatchesPort):
             date_to,
             (page - 1) * size,
             size,
+            match_type=context.get_property("match_type", MatchType),
         )
 
         brackets = await self.bracket_repository.find_by_ids(

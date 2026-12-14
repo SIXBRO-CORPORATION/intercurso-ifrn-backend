@@ -300,6 +300,7 @@ async def update_match(
     context.put_property("scheduled_date", request.scheduled_date)
     context.put_property("team1_id", request.team1_id)
     context.put_property("team2_id", request.team2_id)
+    context.put_property("location", request.location)
     context.put_property("updated_by", current_user.id)
 
     updated_match = await update_match_port.execute(context)

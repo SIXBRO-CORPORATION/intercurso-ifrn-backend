@@ -57,3 +57,5 @@ class MatchEntity(AbstractEntity):
     team1_penalty_score = Column(Integer, nullable=True)
 
     team2_penalty_score = Column(Integer, nullable=True)
+
+    location = Column(String(60), nullable=True)

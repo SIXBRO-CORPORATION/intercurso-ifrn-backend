@@ -22,11 +22,11 @@ Este caso de uso permite que o monitor realize ajustes no chaveamento criado, in
 
 ## 4. Fluxos Alternativos
 
-### Fluxo Alternativo 1: Editar Data/Horário de Partida
+### Fluxo Alternativo 1: Editar Data/Horário e Local de Partida
 1. O monitor acessa lista de partidas do chaveamento;
 2. O monitor seleciona uma partida específica;
 3. O monitor clica em "Editar";
-4. O sistema exibe formulário com data/horário agendado;
+4. O sistema exibe formulário com data/horário agendado e local (quadra, ginásio);
 5. O monitor altera os dados e confirma;
 6. O sistema valida e atualiza a partida;
 7. O sistema exibe mensagem de sucesso.
@@ -114,7 +114,7 @@ Este caso de uso permite que o monitor realize ajustes no chaveamento criado, in
 ### Editar Partida:
 9. Apenas **monitor** pode editar partidas;
 10. Partida deve estar em status **SCHEDULED**;
-11. Monitor pode alterar **data/horário** da partida;
+11. Monitor pode alterar **data/horário** e **local** da partida (até 60 caracteres; texto vazio remove o local);
 12. Monitor pode trocar **times** da partida (team1 e/ou team2);
 13. Times trocados devem ser da **mesma modalidade**;
 14. Times trocados devem estar **APPROVED**;

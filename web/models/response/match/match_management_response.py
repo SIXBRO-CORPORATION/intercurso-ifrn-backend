@@ -122,6 +122,7 @@ class MatchManagementResponse(BaseModel):
     match_category: str = Field()
     status: str = Field()
     scheduled_date: Optional[datetime] = Field(default=None)
+    location: Optional[str] = Field(default=None, description="Local da partida (quadra, ginásio)")
     started_at: Optional[datetime] = Field(default=None)
     finished_at: Optional[datetime] = Field(default=None)
     monitor_id: Optional[UUID] = Field(default=None)

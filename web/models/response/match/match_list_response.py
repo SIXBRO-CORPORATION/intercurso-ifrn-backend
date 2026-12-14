@@ -20,6 +20,7 @@ class MatchListItemResponse(BaseModel):
     match_category: str = Field()
     status: str = Field()
     scheduled_date: Optional[datetime] = Field(default=None)
+    location: Optional[str] = Field(default=None, description="Local da partida (quadra, ginásio)")
     team1: Optional[MatchTeamResponse] = Field(
         default=None, description="Nulo enquanto o time não está definido (A definir)"
     )

@@ -6,6 +6,7 @@ import pytest
 
 from business.match.list_public_matches_adapter import ListPublicMatchesAdapter
 from core.context import Context
+from domain.enums.match_type import MatchType
 from domain.exceptions.business_exception import BusinessException
 
 
@@ -29,9 +30,19 @@ class TestListPublicMatchesAdapter:
         await adapter.execute(context)
 
         match_repository.search_by_season.assert_awaited_once_with(
-            season_id, None, None, None, None, 40, 20
+            season_id, None, None, None, None, 40, 20, match_type=None
         )
         assert context.get("total") == 0
+
+    async def test_passes_match_type_to_repository(self):
+        adapter, match_repository = make_adapter()
+        context = Context()
+        context.put_property("season_id", uuid4())
+        context.put_property("match_type", MatchType.FINAL)
+
+        await adapter.execute(context)
+
+        assert match_repository.search_by_season.await_args.kwargs["match_type"] == MatchType.FINAL
 
     async def test_rejects_inverted_date_range(self):
         adapter, _ = make_adapter()

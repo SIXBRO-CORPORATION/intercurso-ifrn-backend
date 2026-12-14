@@ -152,3 +152,44 @@ class TestUpdateMatchAdapter:
 
         with pytest.raises(BusinessException):
             await adapter.execute(context)
+    @staticmethod
+    def _location_context(match_id, location):
+        context = Context()
+        context.put_property("match_id", match_id)
+        context.put_property("location", location)
+        return context
+
+    @pytest.mark.asyncio
+    async def test_sets_location(self):
+        adapter, match_repository, _, _, audit_logger = make_adapter()
+        match = Match(id=uuid4(), bracket_id=uuid4(), status=MatchStatus.SCHEDULED)
+        match_repository.get.return_value = match
+        match_repository.save.side_effect = lambda m: m
+
+        result = await adapter.execute(self._location_context(match.id, "  Ginásio "))
+
+        assert result.location == "Ginásio"
+        audit_logger.log.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_blank_location_clears_it(self):
+        adapter, match_repository, _, _, _ = make_adapter()
+        match = Match(
+            id=uuid4(), bracket_id=uuid4(), status=MatchStatus.SCHEDULED, location="Quadra 1"
+        )
+        match_repository.get.return_value = match
+        match_repository.save.side_effect = lambda m: m
+
+        result = await adapter.execute(self._location_context(match.id, "   "))
+
+        assert result.location is None
+
+    @pytest.mark.asyncio
+    async def test_location_longer_than_60_is_rejected(self):
+        adapter, match_repository, _, _, _ = make_adapter()
+        match = Match(id=uuid4(), bracket_id=uuid4(), status=MatchStatus.SCHEDULED)
+        match_repository.get.return_value = match
+
+        with pytest.raises(BusinessException, match="no máximo 60 caracteres"):
+            await adapter.execute(self._location_context(match.id, "x" * 61))
+        match_repository.save.assert_not_awaited()
