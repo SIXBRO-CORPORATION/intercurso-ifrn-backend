@@ -59,10 +59,21 @@ def _redirect_uri(platform: str) -> str:
     return settings.suap_redirect_uri_web
 
 
-def _login_error_redirect(code: str) -> RedirectResponse:
-    response = RedirectResponse(
-        url=f"{settings.frontend_url}/login?{urlencode({'erro': code})}"
+def _mobile_deep_link(params: dict[str, str]) -> str:
+    return (
+        f"{settings.mobile_deep_link_scheme}://{settings.mobile_deep_link_path}"
+        f"?{urlencode(params)}"
     )
+
+
+def _login_error_redirect(code: str, platform: str = "web") -> RedirectResponse:
+    query = {"erro": code}
+    url = (
+        _mobile_deep_link(query)
+        if platform == "mobile"
+        else f"{settings.frontend_url}/login?{urlencode(query)}"
+    )
+    response = RedirectResponse(url=url)
     response.delete_cookie(OAUTH_STATE_COOKIE_NAME, path="/api/auth")
     return response
 
@@ -95,15 +106,18 @@ async def login_with_suap(
 
 @router.get("/callback")
 async def auth_callback(
-    code: str = Query(..., description="Authorization code from SUAP"),
+    code: Optional[str] = Query(None, description="Authorization code from SUAP"),
     state: str = Query(..., description="State retornado pelo SUAP"),
     oauth_state_cookie: Optional[str] = Cookie(None, alias=OAUTH_STATE_COOKIE_NAME),
     login_with_suap_port: LoginWithSuapPort = Depends(get_login_with_suap_port),
 ):
-    if not is_valid_oauth_state(state, oauth_state_cookie):
-        return _login_error_redirect("state_invalido")
-
     platform = get_platform_from_state(state)
+
+    if not is_valid_oauth_state(state, oauth_state_cookie):
+        return _login_error_redirect("state_invalido", platform)
+
+    if not code:
+        return _login_error_redirect("login_falhou", platform)
 
     context = Context()
     context.put_property("authorization_code", code)
@@ -113,9 +127,7 @@ async def auth_callback(
         access_token = await login_with_suap_port.execute(context)
     except BusinessException as e:
         logger.warning("Falha no login via SUAP: %s", e)
-        if platform == "mobile":
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
-        return _login_error_redirect("login_falhou")
+        return _login_error_redirect("login_falhou", platform)
 
     refresh_token = context.get_property("refresh_token", str)
 
@@ -124,12 +136,7 @@ async def auth_callback(
         if refresh_token:
             params["refresh_token"] = refresh_token
 
-        deep_link = (
-            f"{settings.mobile_deep_link_scheme}://{settings.mobile_deep_link_path}"
-            f"?{urlencode(params)}"
-        )
-
-        response = RedirectResponse(url=deep_link)
+        response = RedirectResponse(url=_mobile_deep_link(params))
         response.delete_cookie(OAUTH_STATE_COOKIE_NAME, path="/api/auth")
         return response
 

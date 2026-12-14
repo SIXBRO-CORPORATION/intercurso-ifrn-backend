@@ -87,3 +87,71 @@ def test_callback_exchanges_code_with_redirect_uri_of_platform(platform, expecte
     client.get("/api/auth/callback", params={"code": "c", "state": state})
 
     assert port.redirect_uris == [expected]
+
+
+def _mobile_deep_link(query: str) -> str:
+    return (
+        f"{settings.mobile_deep_link_scheme}://{settings.mobile_deep_link_path}?{query}"
+    )
+
+
+def test_mobile_suap_failure_returns_to_app_with_error_code():
+    port = MagicMock()
+    port.execute = AsyncMock(side_effect=BusinessException("Erro SUAP: segredo interno"))
+    state = generate_oauth_state("mobile")
+    client = _client(port)
+    client.cookies.set(OAUTH_STATE_COOKIE_NAME, state, path="/api/auth")
+
+    r = client.get("/api/auth/callback", params={"code": "c", "state": state})
+
+    assert r.status_code == 307
+    assert r.headers["location"] == _mobile_deep_link("erro=login_falhou")
+    assert any(
+        OAUTH_STATE_COOKIE_NAME in c for c in r.headers.get_list("set-cookie")
+    )
+
+
+def test_mobile_state_without_matching_cookie_returns_to_app_with_error_code():
+    state = generate_oauth_state("mobile")
+    client = _client(_login_port())
+    client.cookies.set(OAUTH_STATE_COOKIE_NAME, generate_oauth_state("mobile"), path="/api/auth")
+
+    r = client.get("/api/auth/callback", params={"code": "c", "state": state})
+
+    assert r.status_code == 307
+    assert r.headers["location"] == _mobile_deep_link("erro=state_invalido")
+
+
+def test_undecodable_state_falls_back_to_web_login():
+    r = _client(_login_port()).get(
+        "/api/auth/callback", params={"code": "c", "state": "expirado-ou-adulterado"}
+    )
+
+    assert r.headers["location"] == f"{settings.frontend_url}/login?erro=state_invalido"
+
+
+def test_expired_mobile_state_still_returns_to_app(monkeypatch):
+    import security.utils.oauth_state as oauth_state
+
+    monkeypatch.setattr(oauth_state, "_STATE_TTL_MINUTES", -1)
+    state = oauth_state.generate_oauth_state("mobile")
+    client = _client(_login_port())
+    client.cookies.set(OAUTH_STATE_COOKIE_NAME, state, path="/api/auth")
+
+    r = client.get("/api/auth/callback", params={"code": "c", "state": state})
+
+    assert r.status_code == 307
+    assert r.headers["location"] == _mobile_deep_link("erro=state_invalido")
+
+
+def test_mobile_access_denied_without_code_returns_to_app():
+    state = generate_oauth_state("mobile")
+    client = _client(_login_port())
+    client.cookies.set(OAUTH_STATE_COOKIE_NAME, state, path="/api/auth")
+
+    r = client.get(
+        "/api/auth/callback", params={"error": "access_denied", "state": state}
+    )
+
+    assert r.status_code == 307
+    assert r.headers["location"] == _mobile_deep_link("erro=login_falhou")

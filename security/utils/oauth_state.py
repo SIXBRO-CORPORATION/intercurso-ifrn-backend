@@ -50,6 +50,7 @@ def get_platform_from_state(state: str) -> str:
             state,
             settings.jwt_secret_key,
             algorithms=[settings.jwt_algorithm],
+            options={"verify_exp": False},
         )
         return payload.get("platform", "web")
     except jwt.InvalidTokenError:
