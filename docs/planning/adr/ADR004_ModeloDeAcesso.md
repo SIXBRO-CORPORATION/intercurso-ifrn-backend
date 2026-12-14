@@ -52,8 +52,9 @@ reais são `/api/season/{id}/live` e `/api/match/{id}/live`.
 As rotas de escrita (`POST`/`PUT`/`PATCH`/`DELETE`) não são afetadas por esta decisão.
 
 No login do app (`platform=mobile`), o callback sempre volta ao app pelo deep link: sucesso com
-`?token&refresh_token`, falha com `?erro=login_falhou` ou `?erro=state_invalido`. Só um `state` que não decodifica
-(expirado ou adulterado) cai no login da web, porque nele não há plataforma confiável.
+`?token&refresh_token`, falha (inclusive acesso negado no SUAP) com `?erro=login_falhou`, state inválido ou expirado com
+`?erro=state_invalido`. A plataforma vem do `state` assinado (a expiração não importa para escolher o destino, que é fixo);
+só um `state` com assinatura inválida cai no login da web.
 
 **Ticket de tempo real**
 - Emitido por `POST /api/realtime/ticket`, que hoje exige `require_authenticated_user`.

@@ -128,3 +128,30 @@ def test_undecodable_state_falls_back_to_web_login():
     )
 
     assert r.headers["location"] == f"{settings.frontend_url}/login?erro=state_invalido"
+
+
+def test_expired_mobile_state_still_returns_to_app(monkeypatch):
+    import security.utils.oauth_state as oauth_state
+
+    monkeypatch.setattr(oauth_state, "_STATE_TTL_MINUTES", -1)
+    state = oauth_state.generate_oauth_state("mobile")
+    client = _client(_login_port())
+    client.cookies.set(OAUTH_STATE_COOKIE_NAME, state, path="/api/auth")
+
+    r = client.get("/api/auth/callback", params={"code": "c", "state": state})
+
+    assert r.status_code == 307
+    assert r.headers["location"] == _mobile_deep_link("erro=state_invalido")
+
+
+def test_mobile_access_denied_without_code_returns_to_app():
+    state = generate_oauth_state("mobile")
+    client = _client(_login_port())
+    client.cookies.set(OAUTH_STATE_COOKIE_NAME, state, path="/api/auth")
+
+    r = client.get(
+        "/api/auth/callback", params={"error": "access_denied", "state": state}
+    )
+
+    assert r.status_code == 307
+    assert r.headers["location"] == _mobile_deep_link("erro=login_falhou")

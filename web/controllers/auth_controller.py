@@ -106,7 +106,7 @@ async def login_with_suap(
 
 @router.get("/callback")
 async def auth_callback(
-    code: str = Query(..., description="Authorization code from SUAP"),
+    code: Optional[str] = Query(None, description="Authorization code from SUAP"),
     state: str = Query(..., description="State retornado pelo SUAP"),
     oauth_state_cookie: Optional[str] = Cookie(None, alias=OAUTH_STATE_COOKIE_NAME),
     login_with_suap_port: LoginWithSuapPort = Depends(get_login_with_suap_port),
@@ -115,6 +115,9 @@ async def auth_callback(
 
     if not is_valid_oauth_state(state, oauth_state_cookie):
         return _login_error_redirect("state_invalido", platform)
+
+    if not code:
+        return _login_error_redirect("login_falhou", platform)
 
     context = Context()
     context.put_property("authorization_code", code)
