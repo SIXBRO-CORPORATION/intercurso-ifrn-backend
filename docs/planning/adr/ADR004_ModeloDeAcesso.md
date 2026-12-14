@@ -51,6 +51,10 @@ reais são `/api/season/{id}/live` e `/api/match/{id}/live`.
 
 As rotas de escrita (`POST`/`PUT`/`PATCH`/`DELETE`) não são afetadas por esta decisão.
 
+No login do app (`platform=mobile`), o callback sempre volta ao app pelo deep link: sucesso com
+`?token&refresh_token`, falha com `?erro=login_falhou` ou `?erro=state_invalido`. Só um `state` que não decodifica
+(expirado ou adulterado) cai no login da web, porque nele não há plataforma confiável.
+
 **Ticket de tempo real**
 - Emitido por `POST /api/realtime/ticket`, que hoje exige `require_authenticated_user`.
 - É um JWT de 30 segundos com `sub = user_id` (UUID obrigatório), escopo e canal.
