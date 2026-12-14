@@ -277,6 +277,7 @@ class MatchRepositoryAdapter(MatchRepositoryPort):
         date_to: Optional[datetime],
         offset: int,
         limit: int,
+        match_type: Optional[MatchType] = None,
     ) -> Tuple[List[Match], int]:
         filters = [
             BracketEntity.season_id == season_id,
@@ -288,6 +289,8 @@ class MatchRepositoryAdapter(MatchRepositoryPort):
             filters.append(BracketEntity.modality_id == modality_id)
         if status is not None:
             filters.append(MatchEntity.status == status.value)
+        if match_type is not None:
+            filters.append(MatchEntity.match_type == match_type.value)
         if date_from is not None:
             filters.append(MatchEntity.scheduled_date >= date_from)
         if date_to is not None:

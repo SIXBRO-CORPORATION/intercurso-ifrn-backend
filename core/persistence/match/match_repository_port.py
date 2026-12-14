@@ -88,6 +88,7 @@ class MatchRepositoryPort(BaseRepositoryPort[Match]):
         date_to: Optional[datetime],
         offset: int,
         limit: int,
+        match_type: Optional[MatchType] = None,
     ) -> Tuple[List[Match], int]:
         pass
 

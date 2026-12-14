@@ -46,6 +46,7 @@ from web.mappers.match_model_mapper import MatchModelMapper
 from web.models.response.match.match_list_response import MatchListResponse
 from web.models.response.match.match_public_response import MatchPublicResponse
 from domain.enums.match_status import MatchStatus
+from domain.enums.match_type import MatchType
 
 
 def _connection_key(request: Request, user_id: UUID | None) -> ConnectionKey:
@@ -70,6 +71,7 @@ async def list_matches(
     season_id: UUID,
     modality_id: UUID | None = None,
     status: MatchStatus | None = None,
+    match_type: MatchType | None = None,
     date_from: datetime | None = None,
     date_to: datetime | None = None,
     page: Annotated[int, Query(ge=1)] = 1,
@@ -81,6 +83,7 @@ async def list_matches(
         "season_id": season_id,
         "modality_id": modality_id,
         "status": status,
+        "match_type": match_type,
         "date_from": date_from,
         "date_to": date_to,
         "page": page,
