@@ -186,6 +186,7 @@ Convenções da lista de partidas (`GET /api/match/`):
 - Partida sem `scheduled_date` aparece no filtro sem datas, depois das datadas; some quando
   `date_from`/`date_to` é informado.
 - O schema da lista não traz jogadores; o detalhe vem de `GET /api/match/{id}`.
+- `location` (lista e detalhe) é o local da partida definido pelo monitor; `null` quando não informado.
 
 Continuam restritas: `GET /api/season/` e `/{id}` (monitor), `GET /api/bracket/*` (monitor),
 `GET /api/team/*` (autenticado).

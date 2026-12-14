@@ -20,6 +20,7 @@ class Match(AbstractDomain):
     match_category: MatchCategory = None
     status: MatchStatus = None
     scheduled_date: datetime = None
+    location: str = None
     started_at: datetime = None
     finished_at: datetime = None
     team1_score: int = None

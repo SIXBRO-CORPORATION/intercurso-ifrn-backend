@@ -17,3 +17,7 @@ class MatchUpdateRequest(BaseModel):
     scheduled_date: Optional[datetime] = Field(default=None)
     team1_id: Optional[UUID] = Field(default=None)
     team2_id: Optional[UUID] = Field(default=None)
+    location: Optional[str] = Field(
+        default=None,
+        description="Local da partida; texto vazio remove o local",
+    )

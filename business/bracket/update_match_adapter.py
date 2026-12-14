@@ -13,6 +13,8 @@ from domain.enums.team_status import TeamStatus
 from domain.exceptions.business_exception import BusinessException
 from domain.match.match import Match
 
+MAX_LOCATION_LENGTH = 60
+
 
 class UpdateMatchAdapter(UpdateMatchPort):
     def __init__(
@@ -32,13 +34,24 @@ class UpdateMatchAdapter(UpdateMatchPort):
         new_scheduled_date = context.get_property("scheduled_date", datetime)
         new_team1_id = context.get_property("team1_id", UUID)
         new_team2_id = context.get_property("team2_id", UUID)
+        new_location = context.get_property("location", str)
         updated_by = context.get_property("updated_by", UUID)
 
         if match_id is None:
             raise BusinessException("Partida é obrigatória")
 
-        if new_scheduled_date is None and new_team1_id is None and new_team2_id is None:
+        if (
+            new_scheduled_date is None
+            and new_team1_id is None
+            and new_team2_id is None
+            and new_location is None
+        ):
             raise BusinessException("Nenhum dado para atualização foi informado")
+
+        if new_location is not None and len(new_location.strip()) > MAX_LOCATION_LENGTH:
+            raise BusinessException(
+                f"O local da partida tem no máximo {MAX_LOCATION_LENGTH} caracteres"
+            )
 
         match = await self.match_repository.get(match_id)
         if match is None:
@@ -84,6 +97,10 @@ class UpdateMatchAdapter(UpdateMatchPort):
         if new_scheduled_date is not None:
             match.scheduled_date = new_scheduled_date
 
+        if new_location is not None:
+            # Texto vazio é o jeito de o monitor apagar o local.
+            match.location = new_location.strip() or None
+
         saved_match = await self.match_repository.save(match)
 
         changed_fields = [
@@ -92,6 +109,7 @@ class UpdateMatchAdapter(UpdateMatchPort):
                 ("data agendada", new_scheduled_date),
                 ("time 1", new_team1_id),
                 ("time 2", new_team2_id),
+                ("local", new_location),
             )
             if value is not None
         ]
