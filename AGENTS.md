@@ -11,6 +11,13 @@ Idioma: identificadores e commits em inglês (`feat(match): ...`); mensagens ao 
 ## Comandos
 `uv run task <nome>`: `run` (API, porta 8000), `test`, `test_unit`, `test_integration`, `test_e2e`, `lint`, `check` (lint + testes, igual ao CI). Teste isolado: `uv run pytest tests/unit/business/team/test_approve_team_adapter.py -k nome`. Migrations: `uv run alembic upgrade head`.
 
+## 1.1 Design v2 do app (em andamento)
+O app (`../intercurso-ifrn-mobile`) está sendo refeito a partir de um protótipo que é a **fonte da verdade, inclusive de regra de negócio**. Design: `../intercurso-ifrn-mobile/docs/superpowers/specs/2026-12-14-design-v2-design.md`.
+- Escopo: só este repositório e `../intercurso-ifrn-mobile`; não leia outras pastas.
+- Itens marcados `+ BACK` no protótipo são implementados aqui no fluxo correspondente: branch `feat/<fluxo>`, caso de uso hexagonal, migration se mudar schema, testes espelhados, `uv run task check` verde, docs e UC/ADR atualizados.
+- Se o protótipo contradizer o regulamento (`docs/planning/Regulamento - Intercurso 2026.docx.pdf`) ou um UC, leve ao usuário antes de codar.
+- Mapa tela → arquivos deste repo: `project/github.md` do protótipo (resumido no design).
+
 ## 2. Regras duras
 1. `business/` nunca importa `persistence/`; dependa de ports em `core/`.
 2. Um port por caso de uso: `XPort(Command[R])`; adapter `XAdapter` com `execute(self, context)`.
