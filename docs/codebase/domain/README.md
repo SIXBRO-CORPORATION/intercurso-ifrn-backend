@@ -1,7 +1,7 @@
 # Domínio
 
 ## Modelo de acesso (ADR004)
-Leitura pública, ação autenticada. Públicos: `GET /api/season/active`, `GET /api/modality/`, `GET /api/match/`, `GET /api/match/{id}` (sem `matricula`), canais SSE via ticket. Ações exigem usuário autenticado; gestão (temporada, modalidade, chaveamento, partida, aprovação de equipe) exige monitor.
+Leitura pública, ação autenticada. Públicos: `GET /api/season/active`, `GET /api/modality/`, `GET /api/match/`, `GET /api/match/{id}` (sem `matricula`), canais SSE via ticket. Ações exigem usuário autenticado; gestão (temporada, modalidade, chaveamento, partida, aprovação de equipe) exige monitor. Usuários (`/api/user`: listar, buscar, detalhar, criar, editar) exigem administrador.
 
 ## Casos de uso (`docs/planning/spec/`)
 | Grupo | UCs |

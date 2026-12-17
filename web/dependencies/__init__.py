@@ -39,6 +39,8 @@ from web.dependencies.business.user_dependencies import (
     get_user_profile_port,
     get_create_user_by_admin_port,
     get_update_user_by_admin_port,
+    get_list_users_port,
+    get_get_user_by_admin_port,
 )
 
 from web.dependencies.business.team_dependencies import (
@@ -165,6 +167,8 @@ __all__ = [
     "get_user_profile_port",
     "get_create_user_by_admin_port",
     "get_update_user_by_admin_port",
+    "get_list_users_port",
+    "get_get_user_by_admin_port",
 
     # Business Dependencies - Teams
     "get_create_team_port",
