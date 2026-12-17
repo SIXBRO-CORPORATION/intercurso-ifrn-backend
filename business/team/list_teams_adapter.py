@@ -32,7 +32,10 @@ class ListTeamsAdapter(ListTeamsPort):
             raise BusinessException("Usuário é obrigatório")
 
         requesting_role = context.get_property("requesting_user_role", UserRole)
-        is_monitor_operation = requesting_role in (UserRole.MONITOR, UserRole.ADMIN)
+        only_mine = context.get_property("mine", bool) is True
+        is_monitor_operation = (
+            requesting_role in (UserRole.MONITOR, UserRole.ADMIN) and not only_mine
+        )
 
         status_filter = context.get_property("status", TeamStatus)
         season_id_filter = context.get_property("season_id", UUID)

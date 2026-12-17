@@ -400,6 +400,32 @@ class TestListTeamsAdapter:
         team_repository.find_all.assert_awaited_once()
         team_repository.find_teams_by_user_id_with_filters.assert_not_called()
 
+    @pytest.mark.parametrize("role", [UserRole.MONITOR, UserRole.ADMIN])
+    async def test_staff_with_mine_only_sees_teams_they_belong_to(self, role):
+        (
+            adapter,
+            team_repository,
+            team_member_repository,
+            user_repository,
+            modality_repository,
+        ) = make_adapter()
+        requesting_user_id = uuid4()
+        team = Team(id=uuid4(), name="Time A", modality_id=uuid4(), owner_id=uuid4())
+        team_repository.find_teams_by_user_id_with_filters.return_value = [team]
+        setup_extra_info_mocks(
+            modality_repository, user_repository, team_member_repository, teams=[team]
+        )
+
+        context = make_context(requesting_user_id, role)
+        context.put_property("mine", True)
+        result = await adapter.execute(context)
+
+        assert result == [team]
+        team_repository.find_teams_by_user_id_with_filters.assert_awaited_once_with(
+            requesting_user_id, None, None
+        )
+        team_repository.find_all.assert_not_called()
+
     async def test_blocks_when_requesting_user_missing(self):
         (adapter, *_rest) = make_adapter()
 
