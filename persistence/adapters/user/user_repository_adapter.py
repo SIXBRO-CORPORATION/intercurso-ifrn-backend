@@ -1,11 +1,12 @@
-from typing import Optional, List
+from typing import Optional, List, Tuple
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.persistence.commons.read_repository_port import T
 from core.persistence.user.user_repository_port import UserRepositoryPort
+from domain.enums.user_role import UserRole
 from domain.user.user import User
 from persistence.mappers.user.user_mapper import UserMapper
 from persistence.model.user.user_entity import UserEntity
@@ -28,6 +29,44 @@ class UserRepositoryAdapter(UserRepositoryPort):
         await self.session.flush()
         await self.session.refresh(entity)
         return self.mapper.to_domain(entity)
+
+    async def search(
+        self,
+        role: Optional[UserRole],
+        active: Optional[bool],
+        atleta: Optional[bool],
+        q: Optional[str],
+        offset: int,
+        limit: int,
+    ) -> Tuple[List[User], int]:
+        filters = []
+        if role is not None:
+            filters.append(UserEntity.role == role.value)
+        if active is not None:
+            filters.append(UserEntity.active.is_(active))
+        if atleta is not None:
+            filters.append(UserEntity.atleta.is_(atleta))
+        if q:
+            # autoescape: `%` e `_` digitados são texto, não curinga.
+            filters.append(
+                or_(
+                    *(
+                        column.icontains(q, autoescape=True)
+                        for column in (UserEntity.name, UserEntity.email, UserEntity.matricula)
+                    )
+                )
+            )
+        total = await self.session.scalar(
+            select(func.count()).select_from(UserEntity).where(*filters)
+        )
+        result = await self.session.execute(
+            select(UserEntity)
+            .where(*filters)
+            .order_by(UserEntity.name, UserEntity.id)
+            .offset(offset)
+            .limit(limit)
+        )
+        return [self.mapper.to_domain(entity) for entity in result.scalars().all()], total
 
     async def find_by_email(self, email: str) -> Optional[User]:
         selecionar = select(UserEntity).where(UserEntity.email == email)
