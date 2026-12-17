@@ -110,8 +110,12 @@ class TestListUsers:
         assert await names(repository, active="false", q="bruno") == ["Bruno_Reis"]
         assert await names(repository, role="MONITOR", active="false") == []
 
+    async def test_total_counts_only_the_filtered_users(self, repository):
+        response = await get(repository, UserRole.ADMIN, "/api/user/", q="bruno", size=1)
+        assert response.json()["data"]["total"] == 2
+
     async def test_rejects_invalid_params(self, repository):
-        for params in ({"size": 101}, {"page": 0}, {"role": "OUTRO"}):
+        for params in ({"size": 101}, {"page": 0}, {"page": 10**18}, {"role": "OUTRO"}):
             response = await get(repository, UserRole.ADMIN, "/api/user/", **params)
             assert response.status_code == 422, params
 
