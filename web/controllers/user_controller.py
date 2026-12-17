@@ -38,7 +38,7 @@ async def list_users(
     active: bool | None = None,
     atleta: bool | None = None,
     q: Annotated[str | None, Query(max_length=255, description="Nome, e-mail ou matrícula")] = None,
-    page: Annotated[int, Query(ge=1)] = 1,
+    page: Annotated[int, Query(ge=1, le=1_000_000)] = 1,
     size: Annotated[int, Query(ge=1, le=100)] = 20,
     current_user: User = Depends(require_admin),
 ):
