@@ -113,10 +113,12 @@ async def list_teams(
     status_filter: Optional[TeamStatus] = Query(default=None, alias="status"),
     season_id: Optional[UUID] = Query(default=None),
     modality_id: Optional[UUID] = Query(default=None),
+    mine: bool = Query(default=False),
 ):
     context = Context()
     context.put_property("requesting_user_id", current_user.id)
     context.put_property("requesting_user_role", current_user.role)
+    context.put_property("mine", mine)
     if status_filter is not None:
         context.put_property("status", status_filter)
     if season_id is not None:
