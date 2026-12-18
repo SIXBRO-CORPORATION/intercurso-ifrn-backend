@@ -21,6 +21,7 @@ from messaging.adapters.fcm_push_sender_adapter import FCMPushSenderAdapter
 from core.persistence.messaging.follow_repository_port import FollowRepositoryPort
 from core.persistence.team.team_member_repository_port import TeamMemberRepositoryPort
 from messaging.services.follow_notifier import FollowNotifier
+from persistence.database import AsyncSessionLocal
 from web.dependencies.persistence_dependencies import (
     get_device_token_repository,
     get_follow_repository,
@@ -74,6 +75,15 @@ def get_team_notification_port(
     return TeamNotificationNotifier(personal_notifier=personal_notifier)
 
 
+async def _deactivate_tokens(tokens: list) -> None:
+    # Roda depois da resposta: a sessão da requisição já fechou.
+    async with AsyncSessionLocal() as session:
+        repository = get_device_token_repository(session)
+        for token in tokens:
+            await repository.deactivate_by_token(token)
+        await session.commit()
+
+
 def get_follow_notifier(
     follow_repository: Annotated[FollowRepositoryPort, Depends(get_follow_repository)],
     device_token_repository: Annotated[
@@ -84,4 +94,6 @@ def get_follow_notifier(
     ],
     push_sender: Annotated[PushSenderPort, Depends(get_push_sender)],
 ) -> FollowNotifier:
-    return FollowNotifier(follow_repository, device_token_repository, team_member_repository, push_sender)
+    return FollowNotifier(
+        follow_repository, device_token_repository, team_member_repository, push_sender, _deactivate_tokens
+    )

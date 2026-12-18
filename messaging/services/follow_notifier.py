@@ -1,7 +1,7 @@
 import asyncio
 import logging
 from datetime import datetime, time
-from typing import Optional, Sequence
+from typing import Awaitable, Callable, Optional, Sequence
 from zoneinfo import ZoneInfo
 
 from core.messaging.push_sender_port import PushSenderPort
@@ -35,11 +35,13 @@ class FollowNotifier:
         device_token_repository: DeviceTokenRepositoryPort,
         team_member_repository: TeamMemberRepositoryPort,
         push_sender: PushSenderPort,
+        deactivate_tokens: Optional[Callable[[list], Awaitable[None]]] = None,
     ):
         self._follows = follow_repository
         self._tokens = device_token_repository
         self._members = team_member_repository
         self._push_sender = push_sender
+        self._deactivate_tokens = deactivate_tokens
         self._tasks: set = set()
 
     async def notify(
@@ -76,7 +78,9 @@ class FollowNotifier:
     async def _send(self, tokens, content, data) -> None:
         for start in range(0, len(tokens), _BATCH):
             try:
-                await self._push_sender.send(tokens[start : start + _BATCH], content[0], content[1], data)
+                result = await self._push_sender.send(tokens[start : start + _BATCH], content[0], content[1], data)
+                if self._deactivate_tokens and result.invalid_tokens:
+                    await self._deactivate_tokens(result.invalid_tokens)
             except Exception:
                 logger.exception("Falha ao enviar aviso aos seguidores")
 

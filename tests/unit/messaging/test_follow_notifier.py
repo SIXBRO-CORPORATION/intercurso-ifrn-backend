@@ -10,6 +10,7 @@ from domain.match.match import Match
 from domain.messaging.device_token import DeviceToken
 from domain.messaging.follow import Follow
 from domain.messaging.notification_preference import NotificationPreference
+from domain.messaging.push_send_result import PushSendResult
 from domain.team.team_member import TeamMember
 from messaging.services.follow_notifier import FollowNotifier
 
@@ -113,3 +114,13 @@ class TestFollowNotifier:
         await notifier.drain()
 
         assert [len(call.args[0]) for call in sender.send.await_args_list] == [500, 1]
+
+    async def test_deactivates_the_tokens_the_provider_no_longer_knows(self):
+        notifier, match, sender, _ = setup()
+        sender.send.return_value = PushSendResult(failure_count=1, invalid_tokens=["navegador"])
+        notifier._deactivate_tokens = AsyncMock()
+
+        await notifier.notify(match, ("match_started",), "Química", "Geologia", SATURDAY_9H)
+        await notifier.drain()
+
+        notifier._deactivate_tokens.assert_awaited_once_with(["navegador"])
