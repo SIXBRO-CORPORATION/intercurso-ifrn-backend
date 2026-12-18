@@ -166,10 +166,7 @@ class BracketModelMapper:
     def _match_score(match: Match) -> Tuple[Optional[int], Optional[int]]:
         if match.status == MatchStatus.SCHEDULED:
             return None, None
-        # No vôlei o placar da partida são os sets; team_score é o set em andamento.
-        if match.team1_sets_won is not None:
-            return match.team1_sets_won, match.team2_sets_won
-        return match.team1_score, match.team2_score
+        return match.result_score()
 
     def _to_group_response(
         self,

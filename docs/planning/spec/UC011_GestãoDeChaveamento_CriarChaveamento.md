@@ -90,7 +90,10 @@ Este caso de uso permite que o monitor crie o chaveamento de uma modalidade apó
   alcançar, simulando vitória, empate e derrota em cada jogo pendente. Empate em pontos
   deixa as duas em aberto. Com mais de 10 jogos pendentes no grupo, o intervalo é o grupo todo.
 - `tiebreak_criterion`: critério do Art. 28 que põe a equipe à frente da seguinte com os
-  mesmos pontos (`HEAD_TO_HEAD`, `WINS`, ..., `DRAW_LOTS`); nulo quando os pontos já separam.
+  mesmos pontos (`HEAD_TO_HEAD`, `WINS`, ..., `DRAW_LOTS`); nulo quando os pontos já separam
+  ou quando o grupo ainda não tem jogo encerrado.
+- No vôlei, os sets decidem a vencedora e valem como gols na classificação do grupo,
+  inclusive após correção de uma partida encerrada.
 - Cada partida traz `team1_score` e `team2_score` (no vôlei, sets; nulos antes do jogo),
   os pênaltis, `winner_id` e `next_match_id`.
 

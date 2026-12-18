@@ -377,11 +377,13 @@ async def apply_event_correction(
 
     correction_alert = None
     if was_finished and _score_snapshot(saved_match) != previous_snapshot:
-        if saved_match.bracket_group_id is not None and not is_sets_modality:
+        if saved_match.bracket_group_id is not None:
             old = replace(
                 saved_match,
                 team1_score=previous_snapshot[0],
                 team2_score=previous_snapshot[1],
+                team1_sets_won=previous_snapshot[2],
+                team2_sets_won=previous_snapshot[3],
             )
             await update_group_standings(
                 bracket_group_team_repository,

@@ -1,4 +1,3 @@
-from itertools import product
 from typing import Callable, Dict, List, Tuple
 from uuid import UUID
 
@@ -25,7 +24,7 @@ def _head_to_head_table(
         if match.team1_id not in id_set or match.team2_id not in id_set:
             continue
 
-        score1, score2 = match.team1_score or 0, match.team2_score or 0
+        score1, score2 = match.result_score()
         stats[match.team1_id]["gf"] += score1
         stats[match.team1_id]["ga"] += score2
         stats[match.team2_id]["gf"] += score2
@@ -66,7 +65,7 @@ _CRITERIA = (
     "DRAW_LOTS",
 )
 
-# Acima disso as combinações de resultado (3^n) ficam caras demais por requisição.
+# Acima disso as pontuações possíveis ficam caras demais por requisição.
 _MAX_SIMULATED_MATCHES = 10
 
 
@@ -80,6 +79,9 @@ def tiebreak_criteria(
     group_teams: List[BracketGroupTeam], matches: List[Match]
 ) -> Dict[UUID, str]:
     """Para cada equipe à frente de outra com os mesmos pontos, o critério que decidiu."""
+    ids = {t.team_id for t in group_teams}
+    if not any(m.status == MatchStatus.FINISHED and m.team1_id in ids for m in matches):
+        return {}  # sem jogo encerrado não houve desempate nenhum
     return _rank(group_teams, matches)[1]
 
 
@@ -107,18 +109,28 @@ def position_ranges(
     if len(pending) > _MAX_SIMULATED_MATCHES:
         return {tid: (1, len(points)) for tid in points}
 
-    best = {tid: len(points) for tid in points}
-    worst = {tid: 1 for tid in points}
-    for outcome in product(((3, 0), (1, 1), (0, 3)), repeat=len(pending)):
-        final = dict(points)
-        for match, (first, second) in zip(pending, outcome):
-            final[match.team1_id] += first
-            final[match.team2_id] += second
-        for tid, mine in final.items():
-            best[tid] = min(best[tid], 1 + sum(p > mine for p in final.values()))
-            worst[tid] = max(worst[tid], sum(p >= mine for p in final.values()))
+    # Avança jogo a jogo guardando só as pontuações distintas: muito menos que 3^n.
+    ids = list(points)
+    states = {tuple(points.values())}
+    for match in pending:
+        first, second = ids.index(match.team1_id), ids.index(match.team2_id)
+        states = {
+            tuple(
+                p + (won if i == first else lost if i == second else 0)
+                for i, p in enumerate(state)
+            )
+            for state in states
+            for won, lost in ((3, 0), (1, 1), (0, 3))
+        }
 
-    return {tid: (best[tid], worst[tid]) for tid in points}
+    best = [len(ids)] * len(ids)
+    worst = [1] * len(ids)
+    for state in states:
+        for i, mine in enumerate(state):
+            best[i] = min(best[i], 1 + sum(p > mine for p in state))
+            worst[i] = max(worst[i], sum(p >= mine for p in state))
+
+    return {tid: (best[i], worst[i]) for i, tid in enumerate(ids)}
 
 
 def _rank(

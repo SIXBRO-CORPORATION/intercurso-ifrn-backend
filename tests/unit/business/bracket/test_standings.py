@@ -1,3 +1,4 @@
+from time import perf_counter
 from uuid import uuid4
 
 import pytest
@@ -194,7 +195,23 @@ class TestTiebreakCriteria:
         a, b = sorted([uuid4(), uuid4()], key=str)
         teams = [make_team(a, points=3), make_team(b, points=3)]
 
-        assert tiebreak_criteria(teams, []) == {a: "DRAW_LOTS"}
+        assert tiebreak_criteria(teams, [make_match(a, b, 1, 1)]) == {a: "DRAW_LOTS"}
+
+    def test_nothing_to_explain_before_the_first_game(self):
+        a, b = uuid4(), uuid4()
+        teams = [make_team(a, points=0), make_team(b, points=0)]
+
+        assert tiebreak_criteria(teams, [pending(a, b)]) == {}
+
+    def test_head_to_head_of_volleyball_counts_sets(self):
+        a, b = sorted([uuid4(), uuid4()], key=str)
+        first, second = make_match(a, b, 0, 0), make_match(b, a, 0, 0)
+        first.team1_sets_won, first.team2_sets_won, first.winner_id = 1, 2, b
+        second.team1_sets_won, second.team2_sets_won, second.winner_id = 0, 2, a
+        teams = [make_team(a, points=3), make_team(b, points=3)]
+
+        # Um jogo para cada lado: decide o saldo de sets (a: +1).
+        assert tiebreak_criteria(teams, [first, second]) == {a: "HEAD_TO_HEAD_GOAL_DIFFERENCE"}
 
 
 def pending(team1_id, team2_id):
@@ -238,3 +255,14 @@ class TestPositionRanges:
         matches = [pending(x, y) for n, x in enumerate(ids) for y in ids[n + 1:]]
 
         assert set(position_ranges(teams, matches).values()) == {(1, 6)}
+
+    def test_full_group_of_five_is_fast_enough_for_a_public_route(self):
+        ids = [uuid4() for _ in range(5)]
+        teams = [make_team(i, points=0) for i in ids]
+        matches = [pending(x, y) for n, x in enumerate(ids) for y in ids[n + 1:]]
+
+        start = perf_counter()
+        ranges = position_ranges(teams, matches)
+
+        assert perf_counter() - start < 0.4
+        assert set(ranges.values()) == {(1, 5)}
