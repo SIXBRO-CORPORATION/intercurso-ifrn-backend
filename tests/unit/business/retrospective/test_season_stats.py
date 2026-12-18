@@ -1,9 +1,11 @@
+from datetime import datetime
 from uuid import uuid4
 
 import pytest
 
 from business.retrospective import season_stats as stats
 from domain.enums.event_type import EventType
+from domain.enums.match_category import MatchCategory
 from domain.enums.match_status import MatchStatus
 from domain.enums.match_type import MatchType
 from domain.match.match import Match
@@ -118,3 +120,69 @@ class TestEdges:
 
         assert stats.me(data, ana.id)["athlete"]["modality"] == "Modalidade"
         assert stats.team(data, next(iter(data.teams)))["modality"] == "Modalidade"
+
+
+@pytest.mark.unit
+class TestRealResults:
+    def test_without_a_final_the_champion_follows_the_official_table(self):
+        data, *_, chem, _ = build()
+        edif = next(t for t in data.teams.values() if t.id != chem.id)
+        geo = Team(id=uuid4(), name="Geologia", modality_id=chem.modality_id)
+        mine = Team(id=uuid4(), name="Mineração", modality_id=chem.modality_id)
+        data.teams.update({geo.id: geo, mine.id: mine})
+
+        def game(one, two, a, b):
+            return Match(
+                id=uuid4(), team1_id=one.id, team2_id=two.id, status=MatchStatus.FINISHED,
+                match_type=MatchType.REGULAR, match_category=MatchCategory.GROUP,
+                team1_score=a, team2_score=b, winner_id=None if a == b else (one.id if a > b else two.id),
+            )
+
+        # Química: 2 vitórias e 1 empate. Edificações: 2 vitórias, 1 derrota e saldo maior.
+        data.matches = [
+            game(chem, geo, 1, 0), game(chem, mine, 1, 0), game(chem, edif, 1, 1),
+            game(edif, geo, 9, 0), game(edif, mine, 0, 1), game(edif, geo, 9, 0),
+        ]
+        data.events = {}
+
+        assert stats.campus(data)["champions"][0]["team"] == "Química"
+
+    def test_a_shootout_shows_in_the_score_and_has_no_decisive_goal(self):
+        data, ana, *_, final = build()
+        final.team1_score, final.team2_score = 1, 1
+        final.team1_penalty_score, final.team2_penalty_score = 4, 3
+        data.events[final.id] = data.events[final.id][:2]
+
+        assert stats.campus(data)["champions"][0]["score"] == "1 x 1 (4 x 3 nos pênaltis)"
+        assert stats.me(data, ana.id)["athlete"]["style"] != "DECISIVE"
+
+    def test_sets_have_no_decisive_goal(self):
+        data, ana, *_, final = build()
+        final.team1_sets_won, final.team2_sets_won = 2, 1
+
+        assert stats.me(data, ana.id)["athlete"]["style"] != "DECISIVE"
+
+    def test_same_second_goals_follow_the_recording_order(self):
+        data, ana, *_, final = build()
+        first, second, third = data.events[final.id]
+        first.clock_seconds = second.clock_seconds = third.clock_seconds = 0
+        for minute, event in enumerate((first, second, third)):
+            event.created_at = datetime(2026, 10, 1, 10, minute)
+        data.events[final.id] = [third, second, first]
+
+        assert stats._decisive_goal(data, final) is third
+
+    def test_veteran_is_earned_once_and_crowd_has_no_progress(self):
+        data, ana, *_ = build()
+        seasons = []
+        for year in (2024, 2025, 2026, 2027):
+            season = stats.SeasonData(**{**data.__dict__, "season": Season(id=uuid4(), name=str(year), year=year)})
+            if year == 2027:
+                season.members = {}
+                season.views = [(ana.id, data.matches[0].id)]
+            seasons.append(season)
+
+        result = stats.badges(seasons, ana.id)
+
+        assert next(b["years"] for b in result["earned"] if b["key"] == "VETERAN") == [2026]
+        assert "CROWD" not in [b["key"] for b in result["progress"]]

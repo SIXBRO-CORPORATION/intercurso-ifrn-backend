@@ -5,9 +5,12 @@ Só nomes saem daqui: nenhum outro dado pessoal entra nas respostas.
 
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
+from business.bracket._standings import order_group_standings
+from domain.bracket.bracket_group_team import BracketGroupTeam
 from domain.enums.event_type import EventType
 from domain.enums.match_status import MatchStatus
 from domain.enums.match_type import MatchType
@@ -53,9 +56,23 @@ def _name(data: SeasonData, team_id) -> str:
     return team.name if team else "A definir"
 
 
+def _scores(match: Match, team_id=None) -> tuple:
+    """(placar, sufixo dos pênaltis), do ponto de vista de `team_id` quando é a equipe 2."""
+    score = match.result_score()
+    penalties = (match.team1_penalty_score or 0, match.team2_penalty_score or 0)
+    if team_id is not None and team_id == match.team2_id:
+        score, penalties = score[::-1], penalties[::-1]
+    suffix = f" ({penalties[0]} x {penalties[1]} nos pênaltis)" if any(penalties) else ""
+    return f"{score[0]} x {score[1]}", suffix
+
+
+def _score_text(match: Match, team_id) -> str:
+    return "".join(_scores(match, team_id))
+
+
 def _title(data: SeasonData, match: Match) -> str:
-    first, second = match.result_score()
-    return f"{_name(data, match.team1_id)} {first} x {second} {_name(data, match.team2_id)}"
+    score, penalties = _scores(match)
+    return f"{_name(data, match.team1_id)} {score} {_name(data, match.team2_id)}{penalties}"
 
 
 def _user_name(data: SeasonData, user_id) -> str:
@@ -72,6 +89,24 @@ def _is_goat(ranking: list, user_id) -> bool:
     return bool(ranking) and ranking[0]["user_id"] == user_id and ranking[0]["points"] > 0
 
 
+def _table(matches: list) -> list:
+    """Linhas de classificação montadas dos jogos, para o desempate oficial."""
+    rows: dict = {}
+    for match in matches:
+        first, second = match.result_score()
+        winner = _winner(match)
+        for team_id, scored, conceded in ((match.team1_id, first, second), (match.team2_id, second, first)):
+            row = rows.setdefault(team_id, BracketGroupTeam(
+                team_id=team_id, points=0, wins=0, goals_for=0, goals_against=0, goals_difference=0,
+            ))
+            row.points += 3 if winner == team_id else 1 if winner is None else 0
+            row.wins += winner == team_id
+            row.goals_for += scored
+            row.goals_against += conceded
+            row.goals_difference += scored - conceded
+    return list(rows.values())
+
+
 def _champions(data: SeasonData) -> dict:
     """modality_id -> (team_id, partida decisiva ou None)."""
     champions = {}
@@ -84,14 +119,9 @@ def _champions(data: SeasonData) -> dict:
             if _winner(final):
                 champions[modality_id] = (_winner(final), final)
             continue
-        # Sem final (todos contra todos): mais vitórias, depois saldo.
-        table = Counter()
-        for match in matches:
-            first, second = match.result_score()
-            for team_id, diff in ((match.team1_id, first - second), (match.team2_id, second - first)):
-                table[team_id] += diff + (1_000_000 if _winner(match) == team_id else 0)
-        if table:
-            champions[modality_id] = (max(table, key=lambda t: table[t]), None)
+        # Sem final (todos contra todos): a mesma ordem da classificação oficial.
+        if matches:
+            champions[modality_id] = (order_group_standings(_table(matches), matches)[0].team_id, None)
     return champions
 
 
@@ -128,16 +158,20 @@ def _ranking(data: SeasonData, modality_id) -> list:
 
 def _decisive_goal(data: SeasonData, match: Match):
     """O gol que pôs o vencedor na frente de vez."""
+    # Por sets, a soma dos pontos não diz quem estava na frente.
+    if match.team1_sets_won is not None:
+        return None
     winner = _winner(match)
     lead, decisive = 0, None
-    for event in sorted(data.events.get(match.id, []), key=lambda e: e.clock_seconds or 0):
+    for event in sorted(data.events.get(match.id, []), key=lambda e: (e.clock_seconds or 0, e.created_at or datetime.min)):
         if event.event_type not in _SCORING:
             continue
         previous = lead
         lead += 1 if event.team_id == winner else -1
         if previous <= 0 < lead:
             decisive = event
-    return decisive
+    # Empate decidido nos pênaltis não tem gol da vitória.
+    return decisive if lead > 0 else None
 
 
 def _viewers(data: SeasonData, match_id) -> int:
@@ -237,12 +271,11 @@ def _athlete(data: SeasonData, user_id) -> Optional[dict]:
     styles = _styles(data, user_id)
 
     def played(match):
-        first, second = match.result_score()
         home = match.team1_id == team.id
         return {
             "match_id": match.id,
             "opponent": _name(data, match.team2_id if home else match.team1_id),
-            "score": f"{first} x {second}" if home else f"{second} x {first}",
+            "score": _score_text(match, team.id),
             "won": _winner(match) == team.id,
             "goals": sum(
                 e.player_id == user_id and e.event_type in _SCORING for e in data.events.get(match.id, [])
@@ -304,9 +337,8 @@ def campus(data: SeasonData) -> dict:
             "opponent": None,
         }
         if final is not None:
-            first, second = final.result_score()
             home = final.team1_id == team_id
-            entry["score"] = f"{first} x {second}" if home else f"{second} x {first}"
+            entry["score"] = _score_text(final, team_id)
             entry["opponent"] = _name(data, final.team2_id if home else final.team1_id)
         champions.append(entry)
     courses = Counter(
@@ -333,12 +365,11 @@ def team(data: SeasonData, team_id) -> Optional[dict]:
     members = data.members.get(team_id, [])
     games = []
     for match in matches:
-        first, second = match.result_score()
         home = match.team1_id == team_id
         games.append({
             "match_id": match.id,
             "opponent": _name(data, match.team2_id if home else match.team1_id),
-            "score": f"{first} x {second}" if home else f"{second} x {first}",
+            "score": _score_text(match, team_id),
             "final": match.match_type == MatchType.FINAL,
         })
     scorers = sorted(
@@ -360,7 +391,7 @@ def team(data: SeasonData, team_id) -> Optional[dict]:
 def badges(seasons: list, user_id) -> dict:
     """Selos de todas as temporadas encerradas e o progresso dos que faltam."""
     earned: dict = {}
-    played_years, most_modalities, last_watched = [], 0, 0
+    played_years, most_modalities = [], 0
 
     for data in sorted(seasons, key=lambda d: d.season.year):
         year = data.season.year
@@ -379,19 +410,17 @@ def badges(seasons: list, user_id) -> dict:
                 keys.append("CLOSED_THE_TEAM")
             if len({t.modality_id for t in teams}) >= 2:
                 keys.append("MULTISPORT")
+            if len(played_years) == 3:
+                keys.append("VETERAN")
         if watched >= _WATCHER_TARGET:
             keys.append("CROWD")
         keys += _styles(data, user_id)
-        if len(played_years) == 3:
-            keys.append("VETERAN")
         for key in keys:
             earned.setdefault(key, []).append(year)
-        last_watched = watched
 
     progress = [
         ("VETERAN", len(set(played_years)), 3),
         ("MULTISPORT", most_modalities, 2),
-        ("CROWD", last_watched, _WATCHER_TARGET),
     ]
     return {
         "seasons": len(seasons),
