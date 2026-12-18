@@ -13,9 +13,11 @@ from domain.enums.event_type import EventType
 from domain.enums.match_category import MatchCategory
 from domain.enums.match_status import MatchStatus
 from domain.enums.match_type import MatchType
+from domain.enums.tiebreak_mode import TiebreakMode
 from domain.exceptions.business_exception import BusinessException
 from domain.match.match import Match
 from domain.match.match_event import MatchEvent
+from domain.modality.modality_configuration import ModalityConfiguration
 
 
 def determine_winner_id(
@@ -32,24 +34,38 @@ def determine_winner_id(
     return None
 
 
-def ensure_knockout_tie_requires_penalties(
-    match: Match, penalty_result: Optional[dict]
+KNOCKOUT_TIE_INSTRUCTIONS = {
+    TiebreakMode.PENALTIES: (
+        "Inicie a disputa de pênaltis "
+        "(POST /api/match/{match_id}/penalty-shootout/start)"
+    ),
+    TiebreakMode.OVERTIME: "Jogue a prorrogação até desempatar",
+    TiebreakMode.NONE: "Desempate em quadra e registre o ponto",
+}
+
+
+def ensure_knockout_has_no_tie(
+    match: Match, configuration: Optional[ModalityConfiguration]
 ) -> None:
 
     if match.match_category != MatchCategory.KNOCKOUT:
         return
-    if penalty_result is not None:
-        return
     team1_score, team2_score = match.result_score()
     if team1_score == team2_score:
+        mode = configuration.tiebreak_mode if configuration else TiebreakMode.PENALTIES
         raise BusinessException(
-            "Partida empatada em mata-mata no tempo regulamentar. Inicie a "
-            "disputa de pênaltis (POST /api/match/{match_id}/penalty-shootout/start) "
+            f"Partida empatada em mata-mata. {KNOCKOUT_TIE_INSTRUCTIONS[mode]} "
             "antes de finalizar a partida."
         )
 
 
-def ensure_penalty_shootout_can_start(match: Match) -> None:
+def ensure_penalty_shootout_can_start(
+    match: Match, configuration: Optional[ModalityConfiguration]
+) -> None:
+    if configuration is None or configuration.tiebreak_mode != TiebreakMode.PENALTIES:
+        raise BusinessException(
+            "Esta modalidade não desempata por disputa de pênaltis"
+        )
     if match.match_category != MatchCategory.KNOCKOUT:
         raise BusinessException(
             "Disputa de pênaltis só é aplicável a partidas de mata-mata (KNOCKOUT)"

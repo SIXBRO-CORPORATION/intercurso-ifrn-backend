@@ -8,6 +8,7 @@ from core.context import Context
 from domain.enums.audit_action import AuditAction
 from domain.enums.modality_gender_mode import ModalityGenderMode
 from domain.enums.score_type import ScoreType
+from domain.enums.tiebreak_mode import TiebreakMode
 from domain.exceptions.business_exception import BusinessException
 from domain.modality.modality import Modality
 from domain.modality.modality_configuration import ModalityConfiguration
@@ -81,6 +82,7 @@ def make_valid_configuration(**overrides):
         num_periods=2,
         period_durations_minutes=20,
         score_type=ScoreType.GOALS,
+        tiebreak_mode=TiebreakMode.PENALTIES,
     )
     defaults.update(overrides)
     return ModalityConfiguration(**defaults)
@@ -375,6 +377,7 @@ class TestCreateModalityAdapter:
             name="Vôlei",
             configuration=make_valid_configuration(
                 score_type=ScoreType.SETS,
+                tiebreak_mode=TiebreakMode.NONE,
             ),
         )
 
@@ -390,6 +393,7 @@ class TestCreateModalityAdapter:
             name="Vôlei",
             configuration=make_valid_configuration(
                 score_type=ScoreType.SETS,
+                tiebreak_mode=TiebreakMode.NONE,
             ),
         )
 
@@ -414,6 +418,7 @@ class TestCreateModalityAdapter:
             name="Vôlei",
             configuration=make_valid_configuration(
                 score_type=ScoreType.SETS,
+                tiebreak_mode=TiebreakMode.NONE,
             ),
         )
 
@@ -438,6 +443,7 @@ class TestCreateModalityAdapter:
             name="Vôlei",
             configuration=make_valid_configuration(
                 score_type=ScoreType.SETS,
+                tiebreak_mode=TiebreakMode.NONE,
             ),
         )
 
@@ -496,6 +502,7 @@ class TestCreateModalityAdapter:
             max_members=12,
             configuration=make_valid_configuration(
                 score_type=ScoreType.SETS,
+                tiebreak_mode=TiebreakMode.NONE,
             ),
         )
 
@@ -535,3 +542,44 @@ class TestCreateModalityAdapter:
         )
 
         audit_logger.log.assert_awaited_once()
+    @pytest.mark.parametrize(
+        "overrides",
+        [
+            {"tiebreak_mode": TiebreakMode.PENALTIES},
+            {"tiebreak_mode": TiebreakMode.OVERTIME, "overtime_duration_minutes": 5},
+            {"tiebreak_mode": TiebreakMode.NONE},
+        ],
+    )
+    async def test_saves_each_tiebreak_mode(self, overrides):
+        adapter, modality_repository, configuration_repository, _, _ = make_adapter()
+        modality_repository.find_by_name.return_value = None
+
+        await adapter.execute(make_context(configuration=make_valid_configuration(**overrides)))
+
+        saved = configuration_repository.save.await_args.args[0]
+        assert saved.tiebreak_mode == overrides["tiebreak_mode"]
+        assert saved.overtime_duration_minutes == overrides.get("overtime_duration_minutes")
+
+    @pytest.mark.parametrize(
+        "overrides",
+        [
+            {"tiebreak_mode": None},
+            {"tiebreak_mode": TiebreakMode.OVERTIME},
+            {"tiebreak_mode": TiebreakMode.OVERTIME, "overtime_duration_minutes": 0},
+            {"tiebreak_mode": TiebreakMode.PENALTIES, "overtime_duration_minutes": 5},
+            {
+                "tiebreak_mode": TiebreakMode.OVERTIME,
+                "overtime_duration_minutes": 5,
+                "score_type": ScoreType.SETS,
+            },
+        ],
+    )
+    async def test_rejects_invalid_tiebreak(self, overrides):
+        adapter, modality_repository, _, _, _ = make_adapter()
+
+        with pytest.raises(BusinessException):
+            await adapter.execute(
+                make_context(configuration=make_valid_configuration(**overrides))
+            )
+
+        modality_repository.save.assert_not_awaited()

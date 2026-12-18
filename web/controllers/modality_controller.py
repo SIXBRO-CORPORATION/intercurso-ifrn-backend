@@ -117,6 +117,8 @@ async def create_modality(
         num_periods=request.num_periods,
         period_durations_minutes=request.period_durations_minutes,
         score_type=request.score_type,
+        tiebreak_mode=request.tiebreak_mode,
+        overtime_duration_minutes=request.overtime_duration_minutes,
         metadata=request.metadata,
     )
 

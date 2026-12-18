@@ -21,6 +21,7 @@ from domain.enums.match_type import MatchType
 from domain.enums.modality_format import ModalityFormat
 from domain.enums.modality_gender_mode import ModalityGenderMode
 from domain.enums.score_type import ScoreType
+from domain.enums.tiebreak_mode import TiebreakMode
 from domain.enums.season_status import SeasonStatus
 from domain.enums.team_member_role import TeamMemberRole
 from domain.enums.team_status import TeamStatus
@@ -77,6 +78,13 @@ KNOCKOUT = MatchCategory.KNOCKOUT
 DONE = MatchStatus.FINISHED
 LIVE = MatchStatus.IN_PROGRESS
 TODO = MatchStatus.SCHEDULED
+
+
+TIEBREAK_BY_SCORE_TYPE = {
+    ScoreType.GOALS: TiebreakMode.PENALTIES,
+    ScoreType.POINTS: TiebreakMode.OVERTIME,
+    ScoreType.SETS: TiebreakMode.NONE,
+}
 
 
 @dataclass(frozen=True)
@@ -293,6 +301,8 @@ def build_modality(spec: ModalitySpec) -> Tuple[ModalityEntity, List[object]]:
         num_periods=spec.num_periods,
         period_durations_minutes=spec.period_minutes,
         score_type=spec.score_type.value,
+        tiebreak_mode=TIEBREAK_BY_SCORE_TYPE[spec.score_type].value,
+        overtime_duration_minutes=5 if spec.score_type == ScoreType.POINTS else None,
         metadata_json=None,
     )
     created: List[object] = [modality, configuration]

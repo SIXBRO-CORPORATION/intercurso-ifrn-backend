@@ -46,6 +46,14 @@ class ModalityModelMapper:
                     if m.id in configurations and configurations[m.id].score_type
                     else None
                 ),
+                tiebreak_mode=(
+                    configurations[m.id].tiebreak_mode.value
+                    if m.id in configurations and configurations[m.id].tiebreak_mode
+                    else None
+                ),
+                overtime_duration_minutes=self._configuration_field(
+                    configurations, m.id, "overtime_duration_minutes"
+                ),
                 points_per_set=self._configuration_field(
                     volleyball_configurations, m.id, "points_per_set"
                 ),
@@ -104,6 +112,10 @@ class ModalityModelMapper:
             score_type=(
                 configuration.score_type.value if configuration.score_type else None
             ),
+            tiebreak_mode=(
+                configuration.tiebreak_mode.value if configuration.tiebreak_mode else None
+            ),
+            overtime_duration_minutes=configuration.overtime_duration_minutes,
             metadata=configuration.metadata,
             points_per_set=(
                 volleyball_configuration.points_per_set

@@ -12,6 +12,8 @@ class ModalityConfigurationResponse(BaseModel):
     num_periods: int = Field()
     period_durations_minutes: int = Field()
     score_type: str = Field()
+    tiebreak_mode: str = Field()
+    overtime_duration_minutes: Optional[int] = Field(default=None)
     metadata: Optional[Any] = Field(default=None)
     points_per_set: Optional[int] = Field(default=None)
     final_set_points: Optional[int] = Field(default=None)

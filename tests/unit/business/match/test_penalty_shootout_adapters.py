@@ -7,14 +7,17 @@ from business.match.end_penalty_shootout_adapter import EndPenaltyShootoutAdapte
 from business.match.register_penalty_kick_adapter import RegisterPenaltyKickAdapter
 from business.match.start_penalty_shootout_adapter import StartPenaltyShootoutAdapter
 from core.context import Context
+from domain.bracket.bracket import Bracket
 from domain.enums.audit_action import AuditAction
 from domain.enums.event_type import EventType
 from domain.enums.match_category import MatchCategory
 from domain.enums.match_status import MatchStatus
 from domain.enums.match_type import MatchType
 from domain.enums.penalty_kick_result import PenaltyKickResult
+from domain.enums.tiebreak_mode import TiebreakMode
 from domain.exceptions.business_exception import BusinessException
 from domain.match.match import Match
+from domain.modality.modality_configuration import ModalityConfiguration
 
 from tests.unit.business.match._helpers import stub_empty_management_context
 
@@ -36,6 +39,9 @@ def make_mocks():
     }
     mocks["match_repository"].lock_for_update.side_effect = (
         lambda match_id: mocks["match_repository"].get.return_value
+    )
+    mocks["modality_configuration_repository"].find_by_modality.return_value = (
+        ModalityConfiguration(tiebreak_mode=TiebreakMode.PENALTIES)
     )
     return mocks
 
@@ -133,6 +139,7 @@ class TestStartPenaltyShootoutAdapter:
     async def test_start_shootout_on_tied_knockout_match(self):
         mocks = make_mocks()
         stub_empty_management_context(mocks)
+        mocks["bracket_repository"].get.return_value = Bracket(modality_id=uuid4())
         adapter = make_start_adapter(mocks)
 
         monitor_id = uuid4()
@@ -150,6 +157,24 @@ class TestStartPenaltyShootoutAdapter:
             mocks["audit_logger"].log.await_args.kwargs["action"]
             == AuditAction.PENALTY_SHOOTOUT_STARTED
         )
+
+    @pytest.mark.parametrize("mode", [TiebreakMode.OVERTIME, TiebreakMode.NONE])
+    async def test_start_shootout_fails_when_modality_has_no_penalties(self, mode):
+        mocks = make_mocks()
+        stub_empty_management_context(mocks)
+        mocks["bracket_repository"].get.return_value = Bracket(modality_id=uuid4())
+        mocks["modality_configuration_repository"].find_by_modality.return_value = (
+            ModalityConfiguration(tiebreak_mode=mode)
+        )
+        adapter = make_start_adapter(mocks)
+        monitor_id = uuid4()
+        match = make_match(monitor_id=monitor_id)
+        mocks["match_repository"].get.return_value = match
+
+        with pytest.raises(BusinessException, match="não desempata"):
+            await adapter.execute(make_context(match.id, monitor_id))
+
+        mocks["match_repository"].save.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_start_shootout_fails_when_not_tied(self):
