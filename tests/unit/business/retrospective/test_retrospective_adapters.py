@@ -35,15 +35,16 @@ class TestRetrospectiveAdapters:
         with pytest.raises(BusinessException):
             await GetTeamRetrospectiveAdapter(empty_loader()).execute(context(user_id=uuid4(), team_id=uuid4()))
 
-    async def test_records_only_matches_that_started(self):
+    async def test_records_only_matches_that_are_live(self):
         live = Match(id=uuid4(), status=MatchStatus.IN_PROGRESS)
         later = Match(id=uuid4(), status=MatchStatus.SCHEDULED)
+        over = Match(id=uuid4(), status=MatchStatus.FINISHED)
         matches, views = AsyncMock(), AsyncMock()
-        matches.get.side_effect = lambda match_id: {live.id: live, later.id: later}.get(match_id)
+        matches.get.side_effect = lambda match_id: {live.id: live, later.id: later, over.id: over}.get(match_id)
         user_id = uuid4()
 
         await RecordMatchViewsAdapter(matches, views).execute(
-            context(user_id=user_id, match_ids=[live.id, later.id, uuid4(), live.id])
+            context(user_id=user_id, match_ids=[live.id, later.id, over.id, uuid4(), live.id])
         )
 
         views.add.assert_awaited_once_with(user_id, [live.id])

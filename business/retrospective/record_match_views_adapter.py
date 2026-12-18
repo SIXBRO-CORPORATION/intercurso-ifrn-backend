@@ -17,8 +17,8 @@ class RecordMatchViewsAdapter(RecordMatchViewsPort):
         seen = []
         for match_id in dict.fromkeys(context.get_property("match_ids", list)):
             match = await self.matches.get(match_id)
-            # Jogo que não começou não conta como visto.
-            if match is not None and match.status != MatchStatus.SCHEDULED:
+            # Só ao vivo: aceitar jogo encerrado deixaria declarar o que não se viu.
+            if match is not None and match.status == MatchStatus.IN_PROGRESS:
                 seen.append(match_id)
         await self.views.add(user_id, seen)
         return True
