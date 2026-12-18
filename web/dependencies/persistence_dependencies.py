@@ -1,3 +1,6 @@
+from core.persistence.messaging.follow_repository_port import FollowRepositoryPort
+from persistence.adapters.messaging.follow_repository_adapter import FollowRepositoryAdapter
+from persistence.mappers.messaging.follow_mapper import FollowMapper
 from typing import Annotated
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -148,6 +151,12 @@ def get_device_token_repository(
     mapper = DeviceTokenMapper()
 
     return DeviceTokenRepositoryAdapter(session, mapper)
+
+
+def get_follow_repository(
+    session: Annotated[AsyncSession, Depends(get_db)],
+) -> FollowRepositoryPort:
+    return FollowRepositoryAdapter(session, FollowMapper())
 
 
 def get_bracket_repository(

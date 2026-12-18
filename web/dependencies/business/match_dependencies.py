@@ -55,7 +55,8 @@ from core.realtime.broadcaster import Broadcaster
 from core.persistence.modality.volleyball_modality_configuration_repository_port import \
     VolleyballModalityConfigurationRepositoryPort
 from web.dependencies.commons_dependencies import get_audit_logger, get_broadcaster
-from web.dependencies.business.messaging_dependencies import get_push_sender
+from web.dependencies.business.messaging_dependencies import get_follow_notifier, get_push_sender
+from messaging.services.follow_notifier import FollowNotifier
 from web.dependencies.persistence_dependencies import (
     get_bracket_group_repository,
     get_bracket_group_team_repository,
@@ -76,11 +77,13 @@ def get_match_event_publisher(
     broadcaster: Annotated[Broadcaster, Depends(get_broadcaster)],
     push_sender: Annotated[PushSenderPort, Depends(get_push_sender)],
     bracket_repository: Annotated[BracketRepositoryPort, Depends(get_bracket_repository)],
+    follow_notifier: Annotated[FollowNotifier, Depends(get_follow_notifier)],
 ) -> MatchEventPublisher:
     return MatchEventPublisher(
         broadcaster=broadcaster,
         push_sender=push_sender,
         bracket_repository=bracket_repository,
+        follow_notifier=follow_notifier,
     )
 
 
