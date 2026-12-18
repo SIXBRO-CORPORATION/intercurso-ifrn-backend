@@ -24,8 +24,7 @@ def determine_winner_id(
     if penalty_result:
         winner_id = penalty_result.get("winner_id")
         return UUID(winner_id) if isinstance(winner_id, str) else winner_id
-    team1_score = match.team1_score or 0
-    team2_score = match.team2_score or 0
+    team1_score, team2_score = match.result_score()
     if team1_score > team2_score:
         return match.team1_id
     if team2_score > team1_score:
@@ -41,7 +40,8 @@ def ensure_knockout_tie_requires_penalties(
         return
     if penalty_result is not None:
         return
-    if (match.team1_score or 0) == (match.team2_score or 0):
+    team1_score, team2_score = match.result_score()
+    if team1_score == team2_score:
         raise BusinessException(
             "Partida empatada em mata-mata no tempo regulamentar. Inicie a "
             "disputa de pênaltis (POST /api/match/{match_id}/penalty-shootout/start) "
@@ -54,7 +54,8 @@ def ensure_penalty_shootout_can_start(match: Match) -> None:
         raise BusinessException(
             "Disputa de pênaltis só é aplicável a partidas de mata-mata (KNOCKOUT)"
         )
-    if (match.team1_score or 0) != (match.team2_score or 0):
+    team1_score, team2_score = match.result_score()
+    if team1_score != team2_score:
         raise BusinessException(
             "Só é possível iniciar disputa de pênaltis em partidas empatadas "
             "no tempo regulamentar"
@@ -155,8 +156,7 @@ async def update_group_standings(
     if team1_standing is None or team2_standing is None:
         return
 
-    team1_goals = match.team1_score or 0
-    team2_goals = match.team2_score or 0
+    team1_goals, team2_goals = match.result_score()
 
     team1_standing.goals_for = (team1_standing.goals_for or 0) + sign * team1_goals
     team1_standing.goals_against = (
@@ -236,7 +236,7 @@ async def finalize_match(
             bracket_group_team_repository, saved_match, winner_id
         )
 
-    result_description = f"{saved_match.team1_score}x{saved_match.team2_score}"
+    result_description = "x".join(str(score) for score in saved_match.result_score())
     if penalty_result:
         result_description += (
             f" (pênaltis {penalty_result.get('team1_penalties')}x"

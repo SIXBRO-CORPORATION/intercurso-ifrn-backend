@@ -39,6 +39,12 @@ class Match(AbstractDomain):
     team1_penalty_score: int = None
     team2_penalty_score: int = None
 
+    def result_score(self) -> tuple:
+        """Placar que decide a partida: sets no vôlei (team_score é o set em andamento)."""
+        if self.team1_sets_won is not None:
+            return self.team1_sets_won, self.team2_sets_won or 0
+        return self.team1_score or 0, self.team2_score or 0
+
     def current_clock_seconds(self, now: datetime = None) -> int:
         base = self.clock_seconds or 0
         if self.clock_running and self.modified_at:

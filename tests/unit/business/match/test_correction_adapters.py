@@ -653,6 +653,48 @@ class TestPostFinishCorrection:
         assert audit_call.kwargs["action"] == AuditAction.MATCH_EVENT_DELETED
         assert context.get("correction_alert") is None
 
+    @pytest.mark.asyncio
+    async def test_volleyball_standings_follow_the_corrected_sets(self):
+        from domain.bracket.bracket_group_team import BracketGroupTeam
+
+        mocks = make_mocks()
+        adapter = make_delete_adapter(mocks)
+        stub_empty_management_context(mocks)
+        setup_sets_modality(mocks)
+
+        monitor_id = uuid4()
+        match = make_in_progress_match(monitor_id=monitor_id)
+        match.status = MatchStatus.FINISHED
+        match.bracket_group_id = uuid4()
+        match.team1_sets_won, match.team2_sets_won = 1, 0
+        match.winner_id = match.team1_id
+        mocks["match_repository"].get.return_value = match
+
+        s1 = BracketGroupTeam(team_id=match.team1_id, points=3, wins=1, draws=0,
+                              losses=0, goals_for=1, goals_against=0)
+        s2 = BracketGroupTeam(team_id=match.team2_id, points=0, wins=0, draws=0,
+                              losses=1, goals_for=0, goals_against=1)
+        standings = {match.team1_id: s1, match.team2_id: s2}
+        mocks["bracket_group_team_repository"].find_by_bracket_group_and_team.side_effect = (
+            lambda group_id, team_id: standings[team_id]
+        )
+
+        set_end = make_event(match.id, EventType.SET_END, metadata_json={"set_number": 1})
+        mocks["match_event_repository"].get.return_value = set_end
+        mocks["match_set_repository"].find_by_match_and_number.return_value = MatchSet(
+            id=uuid4(), match_id=match.id, set_number=1, team1_points=25,
+            team2_points=20, winner_team_id=match.team1_id,
+        )
+        mocks["match_set_repository"].soft_delete_set.return_value = True
+        mocks["match_set_repository"].count_sets_won_by_team.return_value = {match.team2_id: 1}
+        mocks["match_event_repository"].count_by_team.return_value = {}
+
+        await adapter.execute(make_delete_context(match.id, monitor_id, set_end.id))
+
+        assert (s1.points, s1.wins, s1.losses, s1.goals_for) == (0, 0, 1, 0)
+        assert (s2.points, s2.wins, s2.losses, s2.goals_for) == (3, 1, 0, 1)
+
+
 
 class TestNonCorrectableStructuralDeletion:
     @pytest.mark.parametrize(

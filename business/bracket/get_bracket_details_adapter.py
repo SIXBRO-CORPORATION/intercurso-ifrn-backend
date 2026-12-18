@@ -3,7 +3,11 @@ from uuid import UUID
 
 from business.bracket._read_shared import build_bracket_stats, load_team_names
 from business.bracket._round_naming import build_round_info
-from business.bracket._standings import order_group_standings
+from business.bracket._standings import (
+    order_group_standings,
+    position_ranges,
+    tiebreak_criteria,
+)
 from core.business.bracket.get_bracket_details_port import GetBracketDetailsPort
 from core.context import Context
 from core.persistence.bracket.bracket_group_repository_port import (
@@ -69,6 +73,15 @@ class GetBracketDetailsAdapter(GetBracketDetailsPort):
             for group in groups_sorted
         ]
 
+        group_insights = {}
+        for _, group_teams in groups_with_teams:
+            criteria = tiebreak_criteria(group_teams, matches)
+            for team_id, positions in position_ranges(group_teams, matches).items():
+                group_insights[team_id] = {
+                    "positions": positions,
+                    "tiebreak_criterion": criteria.get(team_id),
+                }
+
         team_ids = {match.team1_id for match in matches} | {
             match.team2_id for match in matches
         }
@@ -85,6 +98,7 @@ class GetBracketDetailsAdapter(GetBracketDetailsPort):
         context.put_property("modality_name", modality_name)
         context.put_property("bracket_stats", build_bracket_stats(bracket, matches))
         context.put_property("bracket_groups", groups_with_teams)
+        context.put_property("group_insights", group_insights)
         context.put_property("bracket_matches", matches)
         context.put_property("team_names", team_names)
         context.put_property("round_info", build_round_info(matches))

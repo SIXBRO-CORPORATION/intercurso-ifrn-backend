@@ -34,3 +34,13 @@ class BracketMatchResponse(BaseModel):
             "Ausente para partidas de grupo."
         ),
     )
+    team1_score: Optional[int] = Field(
+        default=None, description="Gols ou pontos; no vôlei, sets. Nulo antes do jogo"
+    )
+    team2_score: Optional[int] = Field(default=None)
+    team1_penalty_score: Optional[int] = Field(default=None)
+    team2_penalty_score: Optional[int] = Field(default=None)
+    winner_id: Optional[UUID] = Field(default=None)
+    next_match_id: Optional[UUID] = Field(
+        default=None, description="Confronto que recebe o vencedor no mata-mata"
+    )
