@@ -84,6 +84,16 @@ Este caso de uso permite que o monitor crie o chaveamento de uma modalidade apó
 | ROUND_ROBIN              | Todos contra todos (pontos corridos)           | Número de turnos                                 |
 | TRIANGULAR               | 3 times jogam entre si                         | Turno único ou ida e volta                       |
 
+### Situação na tabela (`GET /api/bracket/{id}`)
+
+- `best_position` e `worst_position`, por equipe do grupo: posições que ela ainda pode
+  alcançar, simulando vitória, empate e derrota em cada jogo pendente. Empate em pontos
+  deixa as duas em aberto. Com mais de 10 jogos pendentes no grupo, o intervalo é o grupo todo.
+- `tiebreak_criterion`: critério do Art. 28 que põe a equipe à frente da seguinte com os
+  mesmos pontos (`HEAD_TO_HEAD`, `WINS`, ..., `DRAW_LOTS`); nulo quando os pontos já separam.
+- Cada partida traz `team1_score` e `team2_score` (no vôlei, sets; nulos antes do jogo),
+  os pênaltis, `winner_id` e `next_match_id`.
+
 ### Classificação e Desempate em Fase de Grupos (GROUP_STAGE_KNOCKOUT, ROUND_ROBIN, TRIANGULAR)
 
 A classificação exibida em `GET /api/bracket/{id}` ordena os times de cada

@@ -9,6 +9,7 @@ from domain.bracket.bracket import Bracket
 from domain.bracket.bracket_group import BracketGroup
 from domain.bracket.bracket_group_team import BracketGroupTeam
 from domain.enums.bracket_status import BracketStatus
+from domain.enums.match_category import MatchCategory
 from domain.enums.match_status import MatchStatus
 from domain.exceptions.business_exception import BusinessException
 from domain.match.match import Match
@@ -53,7 +54,12 @@ class TestGetBracketDetailsAdapter:
 
         repos["bracket"].get.return_value = bracket
         repos["match"].find_by_bracket.return_value = [
-            Match(team1_id=team_a, team2_id=team_b, status=MatchStatus.SCHEDULED)
+            Match(
+                team1_id=team_a,
+                team2_id=team_b,
+                status=MatchStatus.SCHEDULED,
+                match_category=MatchCategory.GROUP,
+            )
         ]
         repos["group"].find_by_bracket.return_value = [group_second, group_first]
         repos["group_team"].find_by_groups.return_value = [
@@ -81,6 +87,9 @@ class TestGetBracketDetailsAdapter:
         repos["group_team"].find_by_group.assert_not_called()
         assert [gt.team_id for gt in groups[0][1]] == [team_a, team_b]
         assert [gt.team_id for gt in groups[1][1]] == [team_b]
+        insights = context.get_property("group_insights", dict)
+        assert insights[team_a]["positions"] == (1, 2)
+        assert insights[team_b]["tiebreak_criterion"] is None
         assert context.get_property("modality_name", str) == "Vôlei"
         names = context.get_property("team_names", dict)
         assert team_a in names and team_b in names

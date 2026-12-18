@@ -5,6 +5,7 @@ from business.bracket.engine.match_count_estimator import estimate_match_counts
 from domain.bracket.bracket import Bracket
 from domain.bracket.bracket_group import BracketGroup
 from domain.bracket.bracket_group_team import BracketGroupTeam
+from domain.enums.match_status import MatchStatus
 from domain.match.match import Match
 from web.models.response.bracket.bracket_config_suggestion_response import (
     BracketConfigSuggestionResponse,
@@ -103,6 +104,7 @@ class BracketModelMapper:
         matches: List[Match],
         team_names: Dict[UUID, str],
         round_info: Optional[Dict[UUID, Tuple[Optional[str], Optional[int]]]] = None,
+        group_insights: Optional[Dict[UUID, dict]] = None,
     ) -> BracketDetailResponse:
         group_names = {group.id: group.name for group, _ in groups}
         round_info = round_info or {}
@@ -116,7 +118,9 @@ class BracketModelMapper:
                 classified_per_group if isinstance(classified_per_group, int) else None
             ),
             groups=[
-                self._to_group_response(group, group_teams, team_names)
+                self._to_group_response(
+                    group, group_teams, team_names, group_insights or {}
+                )
                 for group, group_teams in groups
             ],
             matches=[
@@ -135,6 +139,7 @@ class BracketModelMapper:
         round_info: Optional[Dict[UUID, Tuple[Optional[str], Optional[int]]]] = None,
     ) -> BracketMatchResponse:
         round_name, round_order = (round_info or {}).get(match.id, (None, None))
+        team1_score, team2_score = self._match_score(match)
         return BracketMatchResponse(
             match_id=match.id,
             bracket_id=match.bracket_id,
@@ -149,13 +154,29 @@ class BracketModelMapper:
             status=match.status.value,
             round_name=round_name,
             round_order=round_order,
+            team1_score=team1_score,
+            team2_score=team2_score,
+            team1_penalty_score=match.team1_penalty_score,
+            team2_penalty_score=match.team2_penalty_score,
+            winner_id=match.winner_id,
+            next_match_id=match.next_match_id,
         )
+
+    @staticmethod
+    def _match_score(match: Match) -> Tuple[Optional[int], Optional[int]]:
+        if match.status == MatchStatus.SCHEDULED:
+            return None, None
+        # No vôlei o placar da partida são os sets; team_score é o set em andamento.
+        if match.team1_sets_won is not None:
+            return match.team1_sets_won, match.team2_sets_won
+        return match.team1_score, match.team2_score
 
     def _to_group_response(
         self,
         group: BracketGroup,
         group_teams: List[BracketGroupTeam],
         team_names: Dict[UUID, str],
+        group_insights: Dict[UUID, dict],
     ) -> BracketGroupResponse:
         return BracketGroupResponse(
             group_id=group.id,
@@ -172,7 +193,19 @@ class BracketModelMapper:
                     goals_for=group_team.goals_for or 0,
                     goals_against=group_team.goals_against or 0,
                     goals_difference=group_team.goals_difference or 0,
+                    best_position=self._position(group_insights, group_team, 0),
+                    worst_position=self._position(group_insights, group_team, 1),
+                    tiebreak_criterion=group_insights.get(group_team.team_id, {}).get(
+                        "tiebreak_criterion"
+                    ),
                 )
                 for group_team in group_teams
             ],
         )
+
+    @staticmethod
+    def _position(
+        group_insights: Dict[UUID, dict], group_team: BracketGroupTeam, index: int
+    ) -> Optional[int]:
+        positions = group_insights.get(group_team.team_id, {}).get("positions")
+        return positions[index] if positions else None

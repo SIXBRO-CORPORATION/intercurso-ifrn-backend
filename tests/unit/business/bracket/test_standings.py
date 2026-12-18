@@ -1,6 +1,12 @@
 from uuid import uuid4
 
-from business.bracket._standings import order_group_standings
+import pytest
+
+from business.bracket._standings import (
+    order_group_standings,
+    position_ranges,
+    tiebreak_criteria,
+)
 from domain.bracket.bracket_group_team import BracketGroupTeam
 from domain.enums.match_category import MatchCategory
 from domain.enums.match_status import MatchStatus
@@ -162,3 +168,73 @@ class TestOrderGroupStandings:
 
         assert len(result) == 3
         assert {t.team_id for t in result} == {a, b, c}
+
+
+@pytest.mark.unit
+class TestTiebreakCriteria:
+    def test_none_when_points_already_separate_the_teams(self):
+        a, b = uuid4(), uuid4()
+        teams = [make_team(a, points=6), make_team(b, points=3)]
+
+        assert tiebreak_criteria(teams, []) == {}
+
+    def test_names_head_to_head_for_the_team_ahead(self):
+        a, b = uuid4(), uuid4()
+        teams = [make_team(a, points=6), make_team(b, points=6)]
+
+        assert tiebreak_criteria(teams, [make_match(a, b, 3, 1)]) == {a: "HEAD_TO_HEAD"}
+
+    def test_names_the_later_criterion_that_decided(self):
+        a, b = uuid4(), uuid4()
+        teams = [make_team(a, points=4, wins=2), make_team(b, points=4, wins=1)]
+
+        assert tiebreak_criteria(teams, [make_match(a, b, 1, 1)]) == {a: "WINS"}
+
+    def test_reports_draw_lots_when_everything_is_level(self):
+        a, b = sorted([uuid4(), uuid4()], key=str)
+        teams = [make_team(a, points=3), make_team(b, points=3)]
+
+        assert tiebreak_criteria(teams, []) == {a: "DRAW_LOTS"}
+
+
+def pending(team1_id, team2_id):
+    return Match(
+        id=uuid4(),
+        team1_id=team1_id,
+        team2_id=team2_id,
+        status=MatchStatus.SCHEDULED,
+        match_category=MatchCategory.GROUP,
+    )
+
+
+@pytest.mark.unit
+class TestPositionRanges:
+    def test_finished_group_has_fixed_positions(self):
+        a, b = uuid4(), uuid4()
+        teams = [make_team(b, points=0), make_team(a, points=3)]
+
+        assert position_ranges(teams, [make_match(a, b, 1, 0)]) == {a: (1, 1), b: (2, 2)}
+
+    def test_counts_every_outcome_of_the_pending_matches(self):
+        a, b, c = uuid4(), uuid4(), uuid4()
+        teams = [make_team(a, points=6), make_team(b, points=1), make_team(c, points=1)]
+
+        ranges = position_ranges(teams, [pending(b, c)])
+
+        assert ranges == {a: (1, 1), b: (2, 3), c: (2, 3)}
+
+    def test_level_on_points_keeps_both_positions_open(self):
+        a, b, c = uuid4(), uuid4(), uuid4()
+        teams = [make_team(a, points=3), make_team(b, points=0), make_team(c, points=0)]
+
+        ranges = position_ranges(teams, [pending(b, c)])
+
+        # b ou c chegam a 3 e empatam com a: o desempate não é simulado.
+        assert ranges[a] == (1, 2)
+
+    def test_gives_up_on_too_many_pending_matches(self):
+        ids = [uuid4() for _ in range(6)]
+        teams = [make_team(i, points=0) for i in ids]
+        matches = [pending(x, y) for n, x in enumerate(ids) for y in ids[n + 1:]]
+
+        assert set(position_ranges(teams, matches).values()) == {(1, 6)}

@@ -140,6 +140,7 @@ async def get_bracket_details(
         matches=context.get_property("bracket_matches", list) or [],
         team_names=context.get_property("team_names", dict) or {},
         round_info=context.get_property("round_info", dict) or {},
+        group_insights=context.get_property("group_insights", dict) or {},
     )
 
     return ApiResponse(data=response_data)

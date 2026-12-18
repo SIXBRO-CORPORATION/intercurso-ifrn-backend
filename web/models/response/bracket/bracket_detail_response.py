@@ -20,6 +20,19 @@ class BracketGroupTeamResponse(BaseModel):
     goals_for: int = Field(default=0)
     goals_against: int = Field(default=0)
     goals_difference: int = Field(default=0)
+    best_position: Optional[int] = Field(
+        default=None, description="Melhor posição que a equipe ainda pode alcançar"
+    )
+    worst_position: Optional[int] = Field(
+        default=None, description="Pior posição que a equipe ainda pode alcançar"
+    )
+    tiebreak_criterion: Optional[str] = Field(
+        default=None,
+        description=(
+            "Critério do Art. 28 que põe a equipe à frente da seguinte, quando "
+            "as duas têm os mesmos pontos"
+        ),
+    )
 
 
 class BracketGroupResponse(BaseModel):

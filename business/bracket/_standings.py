@@ -1,4 +1,5 @@
-from typing import Callable, Dict, List
+from itertools import product
+from typing import Callable, Dict, List, Tuple
 from uuid import UUID
 
 from domain.bracket.bracket_group_team import BracketGroupTeam
@@ -53,9 +54,76 @@ def _bucket_by(
     return [grouped[key] for key in sorted(grouped.keys(), reverse=True)]
 
 
+# Nome de cada critério do Art. 28, na ordem em que é aplicado.
+_CRITERIA = (
+    "HEAD_TO_HEAD",
+    "WINS",
+    "HEAD_TO_HEAD_GOAL_DIFFERENCE",
+    "HEAD_TO_HEAD_GOAL_AVERAGE",
+    "GOALS_AGAINST",
+    "GOAL_DIFFERENCE",
+    "GOAL_AVERAGE",
+    "DRAW_LOTS",
+)
+
+# Acima disso as combinações de resultado (3^n) ficam caras demais por requisição.
+_MAX_SIMULATED_MATCHES = 10
+
+
 def order_group_standings(
     group_teams: List[BracketGroupTeam], matches: List[Match]
 ) -> List[BracketGroupTeam]:
+    return _rank(group_teams, matches)[0]
+
+
+def tiebreak_criteria(
+    group_teams: List[BracketGroupTeam], matches: List[Match]
+) -> Dict[UUID, str]:
+    """Para cada equipe à frente de outra com os mesmos pontos, o critério que decidiu."""
+    return _rank(group_teams, matches)[1]
+
+
+def position_ranges(
+    group_teams: List[BracketGroupTeam], matches: List[Match]
+) -> Dict[UUID, Tuple[int, int]]:
+    """Melhor e pior posição que cada equipe ainda pode alcançar no grupo.
+
+    Com jogo pendente, empate em pontos deixa as duas posições em aberto: os
+    critérios de desempate dependem de placares que ainda não existem.
+    """
+    points = {t.team_id: t.points or 0 for t in group_teams}
+    pending = [
+        m
+        for m in matches
+        if m.status != MatchStatus.FINISHED
+        and m.match_category == MatchCategory.GROUP
+        and m.team1_id in points
+        and m.team2_id in points
+    ]
+
+    if not pending:
+        ordered = order_group_standings(group_teams, matches)
+        return {t.team_id: (i, i) for i, t in enumerate(ordered, start=1)}
+    if len(pending) > _MAX_SIMULATED_MATCHES:
+        return {tid: (1, len(points)) for tid in points}
+
+    best = {tid: len(points) for tid in points}
+    worst = {tid: 1 for tid in points}
+    for outcome in product(((3, 0), (1, 1), (0, 3)), repeat=len(pending)):
+        final = dict(points)
+        for match, (first, second) in zip(pending, outcome):
+            final[match.team1_id] += first
+            final[match.team2_id] += second
+        for tid, mine in final.items():
+            best[tid] = min(best[tid], 1 + sum(p > mine for p in final.values()))
+            worst[tid] = max(worst[tid], sum(p >= mine for p in final.values()))
+
+    return {tid: (best[tid], worst[tid]) for tid in points}
+
+
+def _rank(
+    group_teams: List[BracketGroupTeam], matches: List[Match]
+) -> Tuple[List[BracketGroupTeam], Dict[UUID, str]]:
 
     finished_group_matches = [
         m
@@ -65,6 +133,7 @@ def order_group_standings(
     ]
 
     teams_by_id = {t.team_id: t for t in group_teams}
+    decided: Dict[UUID, str] = {}
 
     def resolve(cluster: List[UUID], criteria_used: int) -> List[UUID]:
         if len(cluster) <= 1:
@@ -102,11 +171,15 @@ def order_group_standings(
                 ),
             )
         else:  # VIII - sorteio (fora do alcance do sistema)
-            return sorted(cluster, key=str)
+            ordered = sorted(cluster, key=str)
+            decided.update({tid: _CRITERIA[-1] for tid in ordered[:-1]})
+            return ordered
 
         resolved: List[UUID] = []
-        for bucket in buckets:
+        for index, bucket in enumerate(buckets):
             resolved.extend(resolve(bucket, criteria_used + 1))
+            if index < len(buckets) - 1:
+                decided[resolved[-1]] = _CRITERIA[criteria_used]
         return resolved
 
     points_buckets = _bucket_by(
@@ -117,4 +190,4 @@ def order_group_standings(
     for bucket in points_buckets:
         ordered_ids.extend(resolve(bucket, criteria_used=0))
 
-    return [teams_by_id[tid] for tid in ordered_ids]
+    return [teams_by_id[tid] for tid in ordered_ids], decided
