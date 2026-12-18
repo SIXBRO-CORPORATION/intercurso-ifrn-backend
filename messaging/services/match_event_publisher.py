@@ -8,6 +8,7 @@ from core.realtime.broadcaster import Broadcaster
 from domain.enums.card_type import CardType
 from domain.match.match import Match
 from messaging.match_broadcast_content import BROADCAST_TOPIC, broadcast_push_content
+from messaging.services.follow_notifier import FollowNotifier
 
 
 @dataclass(frozen=True)
@@ -24,10 +25,12 @@ class MatchEventPublisher:
         broadcaster: Broadcaster,
         push_sender: PushSenderPort,
         bracket_repository: BracketRepositoryPort,
+        follow_notifier: Optional[FollowNotifier] = None,
     ):
         self._broadcaster = broadcaster
         self._push_sender = push_sender
         self._bracket_repository = bracket_repository
+        self._follow_notifier = follow_notifier
 
     async def publish(
         self,
@@ -68,6 +71,10 @@ class MatchEventPublisher:
                         body,
                         {"match_id": str(match.id), "event": event_types[0]},
                     )
+                )
+            if self._follow_notifier is not None:
+                await self._follow_notifier.notify(
+                    match, event_types, team1.name, team2.name, content=push_content
                 )
 
         if match.bracket_id is None:

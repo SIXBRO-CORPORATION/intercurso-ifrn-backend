@@ -232,3 +232,20 @@ existe em `device_tokens`.
 - [ADR 0004 - Modelo de Acesso](ADR004_ModeloDeAcesso.md) — precedente de leitura pública sem
   autenticação, mesmo raciocínio aplicado aqui ao canal de broadcast.
 - `docs/planning/ai/planejamento.md` (Fase 6 — Push Notifications).
+
+## 7. Avisos no navegador e jogos seguidos (v22)
+
+O site usa o mesmo FCM, com `platform = WEB` em `device_tokens`. O canal dirigido ganha o primeiro
+uso por preferência: quem segue uma partida ou equipe (`follows`) recebe, só nos tokens `WEB`,
+início, placar (no vôlei, fim de set) e resultado, conforme as escolhas. O celular continua no tópico
+público, sem duplicar.
+
+- `GET /api/messaging/follows`, `PUT|DELETE /api/messaging/follows/{MATCH|TEAM}/{id}`
+- `GET|PUT /api/messaging/preferences`: `quiet_during_class` (seg a sex, 7h às 12h, fuso de
+  Fortaleza; jogos da própria equipe sempre avisam) e `team_updates`
+- `POST /api/messaging/test`
+- `GET /api/messaging/activity`: últimos 7 dias dos jogos e equipes seguidos e da própria equipe
+
+Fora do escopo: o resumo ao meio-dia do que chegou no silêncio (pede agendador e fila); a Atividade
+do site mostra esses acontecimentos.
+

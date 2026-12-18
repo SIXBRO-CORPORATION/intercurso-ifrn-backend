@@ -18,7 +18,15 @@ from core.persistence.messaging.device_token_repository_port import (
     DeviceTokenRepositoryPort,
 )
 from messaging.adapters.fcm_push_sender_adapter import FCMPushSenderAdapter
-from web.dependencies.persistence_dependencies import get_device_token_repository
+from core.persistence.messaging.follow_repository_port import FollowRepositoryPort
+from core.persistence.team.team_member_repository_port import TeamMemberRepositoryPort
+from messaging.services.follow_notifier import FollowNotifier
+from persistence.database import AsyncSessionLocal
+from web.dependencies.persistence_dependencies import (
+    get_device_token_repository,
+    get_follow_repository,
+    get_team_member_repository,
+)
 
 
 def get_push_sender() -> PushSenderPort:
@@ -46,10 +54,12 @@ def get_personal_notifier(
         DeviceTokenRepositoryPort, Depends(get_device_token_repository)
     ],
     push_sender: Annotated[PushSenderPort, Depends(get_push_sender)],
+    follow_repository: Annotated[FollowRepositoryPort, Depends(get_follow_repository)],
 ) -> PersonalNotifier:
     return PersonalNotifier(
         device_token_repository=device_token_repository,
         push_sender=push_sender,
+        follow_repository=follow_repository,
     )
 
 
@@ -63,3 +73,27 @@ def get_team_notification_port(
     personal_notifier: Annotated[PersonalNotifier, Depends(get_personal_notifier)],
 ) -> TeamNotificationPort:
     return TeamNotificationNotifier(personal_notifier=personal_notifier)
+
+
+async def _deactivate_tokens(tokens: list) -> None:
+    # Roda depois da resposta: a sessão da requisição já fechou.
+    async with AsyncSessionLocal() as session:
+        repository = get_device_token_repository(session)
+        for token in tokens:
+            await repository.deactivate_by_token(token)
+        await session.commit()
+
+
+def get_follow_notifier(
+    follow_repository: Annotated[FollowRepositoryPort, Depends(get_follow_repository)],
+    device_token_repository: Annotated[
+        DeviceTokenRepositoryPort, Depends(get_device_token_repository)
+    ],
+    team_member_repository: Annotated[
+        TeamMemberRepositoryPort, Depends(get_team_member_repository)
+    ],
+    push_sender: Annotated[PushSenderPort, Depends(get_push_sender)],
+) -> FollowNotifier:
+    return FollowNotifier(
+        follow_repository, device_token_repository, team_member_repository, push_sender, _deactivate_tokens
+    )
