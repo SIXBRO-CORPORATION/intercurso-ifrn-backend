@@ -12,6 +12,7 @@ from core.persistence.modality.volleyball_modality_configuration_repository_port
 from domain.enums.audit_action import AuditAction
 from domain.enums.modality_gender_mode import ModalityGenderMode
 from domain.enums.score_type import ScoreType
+from domain.enums.tiebreak_mode import TiebreakMode
 from domain.exceptions.business_exception import BusinessException
 from domain.modality.modality import Modality
 from domain.modality.modality_configuration import ModalityConfiguration
@@ -112,6 +113,30 @@ class CreateModalityAdapter(CreateModalityPort):
         if configuration.score_type is None:
             raise BusinessException("Sistema de pontuação é obrigatório")
 
+        if configuration.tiebreak_mode is None:
+            raise BusinessException(
+                "Regra de desempate (tiebreak_mode) é obrigatória: "
+                "PENALTIES, OVERTIME ou NONE",
+                field="tiebreak_mode",
+            )
+
+        overtime_duration = configuration.overtime_duration_minutes
+        if configuration.tiebreak_mode == TiebreakMode.OVERTIME:
+            if configuration.score_type == ScoreType.SETS:
+                raise BusinessException(
+                    "Modalidades por sets não têm prorrogação", field="tiebreak_mode"
+                )
+            if overtime_duration is None or overtime_duration < 1:
+                raise BusinessException(
+                    "Duração da prorrogação deve ser maior ou igual a 1 minuto",
+                    field="overtime_duration_minutes",
+                )
+        elif overtime_duration is not None:
+            raise BusinessException(
+                "Duração da prorrogação só se aplica ao desempate OVERTIME",
+                field="overtime_duration_minutes",
+            )
+
         volleyball_configuration = None
         if configuration.score_type == ScoreType.SETS:
             volleyball_configuration = context.get_property(
@@ -172,6 +197,8 @@ class CreateModalityAdapter(CreateModalityPort):
             num_periods=configuration.num_periods,
             period_durations_minutes=configuration.period_durations_minutes,
             score_type=configuration.score_type,
+            tiebreak_mode=configuration.tiebreak_mode,
+            overtime_duration_minutes=overtime_duration,
             metadata=configuration.metadata,
             active=True,
         )

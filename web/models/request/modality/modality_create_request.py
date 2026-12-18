@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from domain.enums.modality_gender_mode import ModalityGenderMode
 from domain.enums.score_type import ScoreType
+from domain.enums.tiebreak_mode import TiebreakMode
 
 
 class ModalityCreateRequest(BaseModel):
@@ -21,6 +22,8 @@ class ModalityCreateRequest(BaseModel):
     num_periods: int = Field(ge=1)
     period_durations_minutes: int = Field(ge=1)
     score_type: ScoreType = Field()
+    tiebreak_mode: TiebreakMode = Field()
+    overtime_duration_minutes: Optional[int] = Field(default=None, ge=1)
     metadata: Optional[Any] = Field(default=None)
 
     points_per_set: Optional[int] = Field(default=None, ge=1)

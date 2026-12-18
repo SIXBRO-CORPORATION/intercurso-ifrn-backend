@@ -27,6 +27,12 @@ class ModalitySummaryResponse(BaseModel):
     score_type: Optional[str] = Field(
         default=None, description="Sistema de pontuação: GOALS, POINTS ou SETS"
     )
+    tiebreak_mode: Optional[str] = Field(
+        default=None, description="Desempate no mata-mata: PENALTIES, OVERTIME ou NONE"
+    )
+    overtime_duration_minutes: Optional[int] = Field(
+        default=None, description="Duração da prorrogação (apenas tiebreak_mode=OVERTIME)"
+    )
     points_per_set: Optional[int] = Field(
         default=None, description="Pontos por set (apenas score_type=SETS)"
     )

@@ -3,9 +3,12 @@ from uuid import uuid4
 
 import pytest
 
-from business.match._finish_shared import finalize_match
+from business.match._finish_shared import ensure_knockout_has_no_tie, finalize_match
 from domain.bracket.bracket_group_team import BracketGroupTeam
 from domain.enums.match_category import MatchCategory
+from domain.enums.tiebreak_mode import TiebreakMode
+from domain.exceptions.business_exception import BusinessException
+from domain.modality.modality_configuration import ModalityConfiguration
 from tests.unit.business.match._helpers import make_in_progress_match
 
 
@@ -51,3 +54,23 @@ class TestFinalizeVolleyball:
         winner = rows[match.team2_id]
         assert (winner.points, winner.wins) == (3, 1)
         assert (winner.goals_for, winner.goals_against) == (3, 1)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "mode, instruction",
+    [
+        (TiebreakMode.PENALTIES, "pênaltis"),
+        (TiebreakMode.OVERTIME, "prorrogação"),
+        (TiebreakMode.NONE, "em quadra"),
+    ],
+)
+def test_knockout_tie_blocks_finish_in_every_mode(mode, instruction):
+    match = make_in_progress_match()
+    configuration = ModalityConfiguration(tiebreak_mode=mode)
+
+    with pytest.raises(BusinessException, match=instruction):
+        ensure_knockout_has_no_tie(match, configuration)
+
+    match.team1_score = 1
+    ensure_knockout_has_no_tie(match, configuration)

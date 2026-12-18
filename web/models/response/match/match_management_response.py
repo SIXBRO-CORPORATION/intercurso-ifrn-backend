@@ -49,6 +49,12 @@ class MatchModalityConfigurationResponse(BaseModel):
     num_periods: Optional[int] = Field(default=None)
     period_duration_minutes: Optional[int] = Field(default=None)
     score_type: Optional[str] = Field(default=None)
+    tiebreak_mode: Optional[str] = Field(
+        default=None, description="Desempate no mata-mata: PENALTIES, OVERTIME ou NONE"
+    )
+    overtime_duration_minutes: Optional[int] = Field(
+        default=None, description="Duração de cada prorrogação (apenas OVERTIME)"
+    )
     points_per_set: Optional[int] = Field(
         default=None, description="Vôlei (ADR002): pontos necessários para vencer um set normal"
     )

@@ -14,4 +14,8 @@ class ModalityConfigurationEntity(AbstractEntity):
 
     score_type = Column(String(50), nullable=False)
 
+    tiebreak_mode = Column(String(20), nullable=False, server_default="PENALTIES")
+
+    overtime_duration_minutes = Column(Integer, nullable=True)
+
     metadata_json = Column(JSONB, nullable=True)

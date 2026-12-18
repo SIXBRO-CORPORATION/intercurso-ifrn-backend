@@ -33,6 +33,8 @@ Este caso de uso permite que o monitor finalize uma partida em andamento, determ
 ## 4. Fluxos Alternativos
 
 ### Fluxo Alternativo 1: Finalizar Partida com Empate (Mata-Mata) - Pênaltis
+> Só para modalidades com `tiebreak_mode = PENALTIES` (ver Regras de Negócio).
+
 1. O monitor clica em "Finalizar Partida";
 2. O sistema verifica o placar e identifica **empate** (ex: 2x2);
 3. O sistema verifica que `match_category = KNOCKOUT`;
@@ -183,6 +185,13 @@ Este caso de uso permite que o monitor finalize uma partida em andamento, determ
     - **Derrota:** Time perdedor não ganha pontos, `losses++`;
 17. Sistema atualiza `goals_for` e `goals_against` de cada time;
 18. Classificação é calculada automaticamente baseada em pontos.
+
+### Desempate por Modalidade (UC004 `tiebreak_mode`):
+- Mata-mata nunca encerra empatado (Regulamento, Art. 24 §3).
+- `PENALTIES`: segue o Fluxo Alternativo 1.
+- `OVERTIME`: o monitor inicia quantas prorrogações forem necessárias e encerra ao desempatar.
+- `NONE`: o desempate é feito em quadra e registrado como ponto.
+- Iniciar pênaltis fora do modo `PENALTIES` é recusado pela API (400).
 
 ### Pênaltis (Disputa de Desempate):
 19. Gols de pênaltis (disputa após empate) **NÃO somam ao placar oficial**;

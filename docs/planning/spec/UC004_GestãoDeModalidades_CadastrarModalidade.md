@@ -100,6 +100,13 @@ Este caso de uso permite que o monitor cadastre novas modalidades esportivas no 
 19. Quando `gender_mode` é `MALE` ou `FEMALE`, **Mínimo de Homens** e **Mínimo de Mulheres** não devem ser informados (são exclusivos de `MIXED`);
 20. Modalidades `MALE`/`FEMALE` não compartilham chaveamento entre si: cada modalidade cadastrada gera seu próprio chaveamento (UC011), então "Futsal Masculino" e "Futsal Feminino" são duas modalidades e dois chaveamentos independentes, não uma única modalidade com duas categorias internas.
 
+### Desempate no mata-mata
+- `tiebreak_mode` é obrigatório: `PENALTIES`, `OVERTIME` ou `NONE`.
+- `OVERTIME` exige `overtime_duration_minutes` >= 1; a prorrogação se repete até desempatar (períodos extras com `PERIOD_START`/`PERIOD_END`). Não se aplica a `score_type = SETS`.
+- `NONE`: para modalidades só de grupos ou cujo desempate acontece em quadra; a partida de mata-mata não encerra empatada.
+- `overtime_duration_minutes` só é aceito com `OVERTIME`.
+- Modalidades cadastradas antes da regra ficam com `PENALTIES`.
+
 ## 7. Critérios de Aceitação
 - O sistema deve bloquear cadastro com nome duplicado;
 - O sistema deve validar que `min_members >= 1`;

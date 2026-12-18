@@ -1,7 +1,11 @@
 from uuid import UUID
 
 from business.match._finish_shared import ensure_penalty_shootout_can_start
-from business.match._shared import load_management_context, validate_match_in_progress
+from business.match._shared import (
+    load_management_context,
+    load_modality_configuration,
+    validate_match_in_progress,
+)
 from core.business.audit.audit_logger import AuditLogger
 from core.business.match.start_penalty_shootout_port import StartPenaltyShootoutPort
 from core.context import Context
@@ -59,7 +63,13 @@ class StartPenaltyShootoutAdapter(StartPenaltyShootoutPort):
         match = await validate_match_in_progress(
             self.match_repository, match_id, monitor_id
         )
-        ensure_penalty_shootout_can_start(match)
+        _, configuration = await load_modality_configuration(
+            self.bracket_repository,
+            self.modality_repository,
+            self.modality_configuration_repository,
+            match.bracket_id,
+        )
+        ensure_penalty_shootout_can_start(match, configuration)
 
         match.penalty_shootout_active = True
         match.team1_penalty_score = 0

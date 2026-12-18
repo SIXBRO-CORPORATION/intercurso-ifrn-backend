@@ -1,10 +1,14 @@
 from uuid import UUID
 
 from business.match._finish_shared import (
-    ensure_knockout_tie_requires_penalties,
+    ensure_knockout_has_no_tie,
     finalize_match,
 )
-from business.match._shared import load_management_context, validate_match_in_progress
+from business.match._shared import (
+    load_management_context,
+    load_modality_configuration,
+    validate_match_in_progress,
+)
 from core.business.audit.audit_logger import AuditLogger
 from core.business.match.finish_match_port import FinishMatchPort
 from core.context import Context
@@ -67,7 +71,13 @@ class FinishMatchAdapter(FinishMatchPort):
             self.match_repository, match_id, monitor_id
         )
 
-        ensure_knockout_tie_requires_penalties(match, penalty_result=None)
+        _, configuration = await load_modality_configuration(
+            self.bracket_repository,
+            self.modality_repository,
+            self.modality_configuration_repository,
+            match.bracket_id,
+        )
+        ensure_knockout_has_no_tie(match, configuration)
 
         saved_match = await finalize_match(
             match,

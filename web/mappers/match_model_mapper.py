@@ -130,6 +130,12 @@ class MatchModelMapper:
                 if modality_configuration.score_type
                 else None
             ),
+            tiebreak_mode=(
+                modality_configuration.tiebreak_mode.value
+                if modality_configuration.tiebreak_mode
+                else None
+            ),
+            overtime_duration_minutes=modality_configuration.overtime_duration_minutes,
             points_per_set=(
                 volleyball_configuration.points_per_set
                 if volleyball_configuration
