@@ -14,6 +14,7 @@ from persistence.model.bracket.bracket_group_team_entity import BracketGroupTeam
 from persistence.model.modality.volleybal. volleyball_modality_configuration_entity import VolleyballModalityConfigurationEntity
 from persistence.model.match.match_set_entity import MatchSetEntity, PG_ENTITIES as MATCH_SET_PG_ENTITIES
 from persistence.model.messaging.device_token_entity import DeviceTokenEntity
+from persistence.model.match.match_view_entity import MatchViewEntity
 from persistence.model.messaging.follow_entity import FollowEntity
 from persistence.model.messaging.notification_preference_entity import NotificationPreferenceEntity
 
@@ -40,5 +41,6 @@ __all__ = [
     "BracketGroupTeamEntity",
     "DeviceTokenEntity",
     "FollowEntity",
+    "MatchViewEntity",
     "NotificationPreferenceEntity",
 ]
