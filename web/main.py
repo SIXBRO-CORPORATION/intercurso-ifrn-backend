@@ -23,6 +23,7 @@ from web.controllers.match_live_controller import router as match_live_router
 from web.controllers.season_live_controller import router as season_live_router
 from web.controllers.follow_controller import router as follow_router
 from web.controllers.notification_controller import router as notification_router
+from web.controllers.retrospective_controller import router as retrospective_router
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
@@ -75,6 +76,7 @@ app.include_router(season_live_router)
 app.include_router(realtime_router)
 app.include_router(notification_router)
 app.include_router(follow_router)
+app.include_router(retrospective_router)
 
 app.include_router(auth_router)
 
