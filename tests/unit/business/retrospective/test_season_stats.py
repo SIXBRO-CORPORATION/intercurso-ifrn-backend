@@ -101,3 +101,20 @@ class TestBadges:
         assert set(earned) == {"GOAT", "CHAMPION", "CLOSED_THE_TEAM", "DECISIVE", "TOP_SCORER", "WALL"}
         assert all(years == [2026] for years in earned.values())
         assert {"key": "VETERAN", "current": 1, "target": 3} in badges["progress"]
+
+
+@pytest.mark.unit
+class TestEdges:
+    def test_there_is_no_goat_before_anyone_scores(self):
+        data, ana, *_ = build()
+        data.matches = []
+
+        assert stats.me(data, ana.id)["athlete"]["goat"] is False
+        assert "GOAT" not in [b["key"] for b in stats.badges([data], ana.id)["earned"]]
+
+    def test_survives_a_removed_modality(self):
+        data, ana, *_ = build()
+        data.modalities = {}
+
+        assert stats.me(data, ana.id)["athlete"]["modality"] == "Modalidade"
+        assert stats.team(data, next(iter(data.teams)))["modality"] == "Modalidade"

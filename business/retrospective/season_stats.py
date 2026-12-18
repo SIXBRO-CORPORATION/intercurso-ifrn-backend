@@ -63,6 +63,15 @@ def _user_name(data: SeasonData, user_id) -> str:
     return user.name if user else "Atleta"
 
 
+def _modality(data: SeasonData, modality_id) -> str:
+    modality = data.modalities.get(modality_id)
+    return modality.name if modality else "Modalidade"
+
+
+def _is_goat(ranking: list, user_id) -> bool:
+    return bool(ranking) and ranking[0]["user_id"] == user_id and ranking[0]["points"] > 0
+
+
 def _champions(data: SeasonData) -> dict:
     """modality_id -> (team_id, partida decisiva ou None)."""
     champions = {}
@@ -224,7 +233,7 @@ def _athlete(data: SeasonData, user_id) -> Optional[dict]:
     position = next(i for i, row in enumerate(ranking) if row["user_id"] == user_id)
     row = ranking[position]
     ahead = ranking[position - 1] if position else None
-    modality = data.modalities[team.modality_id].name
+    modality = _modality(data, team.modality_id)
     styles = _styles(data, user_id)
 
     def played(match):
@@ -251,7 +260,7 @@ def _athlete(data: SeasonData, user_id) -> Optional[dict]:
         "titles": sum(champions.get(t.modality_id, (None,))[0] == t.id for t in teams),
         "style": styles[0] if styles else None,
         "moment": _moment(data, user_id, matches),
-        "goat": position == 0,
+        "goat": _is_goat(ranking, user_id),
         "ranking": {
             "position": position + 1,
             "total": len(ranking),
@@ -288,7 +297,7 @@ def campus(data: SeasonData) -> dict:
     champions = []
     for modality_id, (team_id, final) in _champions(data).items():
         entry = {
-            "modality": data.modalities[modality_id].name,
+            "modality": _modality(data, modality_id),
             "team_id": team_id,
             "team": _name(data, team_id),
             "score": None,
@@ -338,7 +347,7 @@ def team(data: SeasonData, team_id) -> Optional[dict]:
     )
     return {
         "name": found.name,
-        "modality": data.modalities[found.modality_id].name,
+        "modality": _modality(data, found.modality_id),
         "champion": _champions(data).get(found.modality_id, (None,))[0] == team_id,
         "created_at": found.created_at,
         "members": [_user_name(data, m.user_id) for m in members],
@@ -362,7 +371,7 @@ def badges(seasons: list, user_id) -> dict:
             played_years.append(year)
             most_modalities = max(most_modalities, len({t.modality_id for t in teams}))
             champions = _champions(data)
-            if any(_ranking(data, t.modality_id)[0]["user_id"] == user_id for t in teams):
+            if any(_is_goat(_ranking(data, t.modality_id), user_id) for t in teams):
                 keys.append("GOAT")
             if any(champions.get(t.modality_id, (None,))[0] == t.id for t in teams):
                 keys.append("CHAMPION")
