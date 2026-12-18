@@ -9,12 +9,14 @@ from core.persistence.messaging.device_token_repository_port import DeviceTokenR
 from core.persistence.messaging.follow_repository_port import FollowRepositoryPort
 from core.persistence.team.team_member_repository_port import TeamMemberRepositoryPort
 from domain.enums.device_platform import DevicePlatform
+from domain.enums.follow_target import FollowTarget
 from domain.match.match import Match
 
 logger = logging.getLogger(__name__)
 
 _TIMEZONE = ZoneInfo("America/Fortaleza")
 _CLASS_HOURS = (time(7), time(12))
+_BATCH = 500  # limite do FCM por envio
 
 
 def _during_class(moment: datetime) -> bool:
@@ -72,10 +74,11 @@ class FollowNotifier:
         await asyncio.gather(*self._tasks)
 
     async def _send(self, tokens, content, data) -> None:
-        try:
-            await self._push_sender.send(tokens, content[0], content[1], data)
-        except Exception:
-            logger.exception("Falha ao enviar aviso aos seguidores")
+        for start in range(0, len(tokens), _BATCH):
+            try:
+                await self._push_sender.send(tokens[start : start + _BATCH], content[0], content[1], data)
+            except Exception:
+                logger.exception("Falha ao enviar aviso aos seguidores")
 
     @staticmethod
     def _describe(match, event_types, team1_name, team2_name, content):
@@ -97,7 +100,9 @@ class FollowNotifier:
     async def _recipients(self, match: Match, kind: str, moment: datetime) -> list:
         targets = [t for t in (match.id, match.team1_id, match.team2_id) if t]
         follows = await self._follows.find_by_targets(targets)
-        user_ids = list({f.user_id for f in follows if getattr(f, kind)})
+        # A escolha feita no próprio jogo vale mais que a herdada da equipe.
+        own_choice = {f.user_id: f for f in follows if f.target_type == FollowTarget.MATCH}
+        user_ids = list({f.user_id for f in follows if getattr(own_choice.get(f.user_id, f), kind)})
         if not user_ids or not _during_class(moment):
             return user_ids
 

@@ -89,3 +89,27 @@ class TestFollowNotifier:
         tokens.find_active_by_users.side_effect = RuntimeError("banco fora")
 
         await notifier.notify(match, ("match_started",), "Química", "Geologia", SATURDAY_9H)
+
+    async def test_the_match_choice_wins_over_the_team_follow(self):
+        notifier, match, sender, _ = setup({"notify_score": False})
+        match_follow = notifier._follows.find_by_targets.return_value[0]
+        notifier._follows.find_by_targets.return_value = [
+            match_follow,
+            Follow(user_id=match_follow.user_id, target_type=FollowTarget.TEAM, target_id=match.team1_id),
+        ]
+
+        await notifier.notify(match, ("goal_scored",), "Química", "Geologia", SATURDAY_9H)
+        await notifier.drain()
+
+        sender.send.assert_not_called()
+
+    async def test_sends_in_batches_the_provider_accepts(self):
+        notifier, match, sender, tokens = setup()
+        tokens.find_active_by_users.return_value = [
+            DeviceToken(token=f"t{i}", platform=DevicePlatform.WEB) for i in range(501)
+        ]
+
+        await notifier.notify(match, ("match_started",), "Química", "Geologia", SATURDAY_9H)
+        await notifier.drain()
+
+        assert [len(call.args[0]) for call in sender.send.await_args_list] == [500, 1]

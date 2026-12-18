@@ -18,5 +18,7 @@ class SendTestPushAdapter(SendTestPushPort):
         tokens = [d.token for d in devices if d.platform == DevicePlatform.WEB]
         if not tokens:
             raise BusinessException("Ative os avisos neste navegador antes de mandar um teste")
-        await self.push_sender.send(tokens, "Aviso de teste", "Os avisos do Intercurso estão funcionando.")
+        result = await self.push_sender.send(tokens, "Aviso de teste", "Os avisos do Intercurso estão funcionando.")
+        if not result.success_count:
+            raise BusinessException("O teste não foi entregue. Desligue os avisos e ligue de novo")
         return True
